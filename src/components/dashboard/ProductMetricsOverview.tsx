@@ -851,8 +851,7 @@ export function ProductMetricsOverview({
                 .filter((r) => r.daysOver1000 > 0)
                 .sort((a, b) => b.daysOver1000 - a.daysOver1000 || b.bestStreak1000 - a.bestStreak1000)
                 .map((r) => {
-                  const cappedTotal = Math.min(14, r.daysOver1000);
-                  const pct = Math.round((cappedTotal / 14) * 100);
+                  const pct = Math.min(100, Math.round((r.daysOver1000 / 14) * 100));
                   return (
                     <div key={r.id} className="space-y-1 text-xs">
                       <div className="flex items-center justify-between">
@@ -865,14 +864,14 @@ export function ProductMetricsOverview({
                             <span className="text-[10px] text-emerald-600">текущая {r.currentStreak1000}</span>
                           )}
                           <span className="text-[10px] text-slate-400">лучшая {r.bestStreak1000}</span>
-                          <span className="font-semibold text-slate-900">{cappedTotal}/14</span>
+                          <span className="font-semibold text-slate-900">{r.daysOver1000}/14</span>
                         </div>
                       </div>
                       <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
                         <div
                           style={{ width: `${pct}%` }}
                           className={`h-full rounded-full transition-all ${
-                            cappedTotal >= 14 ? 'bg-emerald-500' : 'bg-indigo-500'
+                            r.daysOver1000 >= 14 ? 'bg-emerald-500' : 'bg-indigo-500'
                           }`}
                         />
                       </div>
