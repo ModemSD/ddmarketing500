@@ -667,14 +667,14 @@ export function ProductMetricsOverview({
                 <span>{Math.round(maxChartVal / 2).toLocaleString('ru-RU')}</span>
                 <span>0</span>
               </div>
-              <div className="flex h-48 flex-1 items-end gap-1.5 border-b border-l border-slate-200 pl-2">
+              <div className="flex h-48 flex-1 min-w-0 items-end gap-1 overflow-x-auto border-b border-l border-slate-200 pl-2 pb-1">
               {dailySeries.map((d) => {
                 const heightPct = Math.max(4, Math.round((d.displayTotal / maxChartVal) * 100));
                 const top3 = [...d.byProject].sort((a, b) => b.val - a.val).slice(0, 3);
                 return (
                   <div
                     key={d.date}
-                    className="group relative flex h-full flex-1 flex-col items-center justify-end"
+                    className="group relative flex h-full min-w-[22px] flex-1 flex-col items-center justify-end"
                   >
                     <div className="pointer-events-none absolute -top-2 z-20 hidden -translate-y-full rounded-lg bg-slate-900 px-2.5 py-1.5 text-[10px] text-white shadow-lg whitespace-nowrap group-hover:block">
                       <div className="font-semibold">
