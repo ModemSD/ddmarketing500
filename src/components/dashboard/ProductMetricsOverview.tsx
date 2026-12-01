@@ -841,17 +841,18 @@ export function ProductMetricsOverview({
         <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
           <div className="mb-3 flex items-center justify-between">
             <h3 className="text-sm font-semibold text-slate-900">Зачётная серия (DAU ≥ 1 000)</h3>
-            <span className="text-[11px] text-slate-400">Лучшая серия подряд (0/14 → 14/14)</span>
+            <span className="text-[11px] text-slate-400">Всего дней ≥ 1 000 (0/14 → 14/14)</span>
           </div>
-          {ranked.filter((r) => r.bestStreak1000 > 0).length === 0 ? (
-            <div className="py-4 text-xs text-slate-400">Пока нет проектов с серией ≥ 1 дня.</div>
+          {ranked.filter((r) => r.daysOver1000 > 0).length === 0 ? (
+            <div className="py-4 text-xs text-slate-400">Пока нет проектов с DAU ≥ 1 000.</div>
           ) : (
             <div className="space-y-2.5">
               {ranked
-                .filter((r) => r.bestStreak1000 > 0)
-                .sort((a, b) => b.bestStreak1000 - a.bestStreak1000 || b.currentStreak1000 - a.currentStreak1000)
+                .filter((r) => r.daysOver1000 > 0)
+                .sort((a, b) => b.daysOver1000 - a.daysOver1000 || b.bestStreak1000 - a.bestStreak1000)
                 .map((r) => {
-                  const pct = Math.round((r.bestStreak1000 / 14) * 100);
+                  const cappedTotal = Math.min(14, r.daysOver1000);
+                  const pct = Math.round((cappedTotal / 14) * 100);
                   return (
                     <div key={r.id} className="space-y-1 text-xs">
                       <div className="flex items-center justify-between">
@@ -861,16 +862,17 @@ export function ProductMetricsOverview({
                         </div>
                         <div className="flex items-center gap-2 font-mono">
                           {r.currentStreak1000 > 0 && (
-                            <span className="text-[10px] text-emerald-600">сейчас {r.currentStreak1000}</span>
+                            <span className="text-[10px] text-emerald-600">текущая {r.currentStreak1000}</span>
                           )}
-                          <span className="font-semibold text-slate-900">{r.bestStreak1000}/14</span>
+                          <span className="text-[10px] text-slate-400">лучшая {r.bestStreak1000}</span>
+                          <span className="font-semibold text-slate-900">{cappedTotal}/14</span>
                         </div>
                       </div>
                       <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
                         <div
                           style={{ width: `${pct}%` }}
                           className={`h-full rounded-full transition-all ${
-                            r.bestStreak1000 >= 14 ? 'bg-emerald-500' : 'bg-indigo-500'
+                            cappedTotal >= 14 ? 'bg-emerald-500' : 'bg-indigo-500'
                           }`}
                         />
                       </div>
