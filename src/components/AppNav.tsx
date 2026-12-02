@@ -79,7 +79,7 @@ export function AppNav({
       <div>
         <div className="h-16 px-5 border-b border-slate-100 flex items-center">
           <span className="font-extrabold text-sm tracking-tight text-slate-900">
-            {collapsed ? "D" : "DUSRUPT"}
+            {collapsed ? "D" : "DISRUPT"}
           </span>
         </div>
 
