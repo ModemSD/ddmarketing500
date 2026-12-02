@@ -17,6 +17,7 @@ import {
   Search,
   Activity,
   ExternalLink,
+  Settings,
 } from 'lucide-react';
 
 type SourceType = 'yandex_direct' | 'vk_ads' | 'tg_ads' | 'yandex_metrika' | 'appmetrica';
@@ -76,8 +77,11 @@ export default function AdminStartupsPage() {
   const [formSolutionUrls, setFormSolutionUrls] = useState<string[]>([]);
   const [formApprovedTranches, setFormApprovedTranches] = useState<number>(0);
   const [trancheAmountRub, setTrancheAmountRub] = useState<number>(300000);
-  const [editingTrancheAmt, setEditingTrancheAmt] = useState(false);
   const [trancheAmtInput, setTrancheAmtInput] = useState('300000');
+  const [eurRateRub, setEurRateRub] = useState<number>(100);
+  const [eurRateInput, setEurRateInput] = useState('100');
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [savingSettings, setSavingSettings] = useState(false);
   const [formAccounts, setFormAccounts] = useState<AdAccount[]>([]);
   const [saving, setSaving] = useState(false);
 
@@ -107,22 +111,35 @@ export default function AdminStartupsPage() {
           setTrancheAmountRub(Number(d.tranche_amount_rub) || 300000);
           setTrancheAmtInput(String(Number(d.tranche_amount_rub) || 300000));
         }
+        if (d?.eur_rate_rub) {
+          setEurRateRub(Number(d.eur_rate_rub) || 100);
+          setEurRateInput(String(Number(d.eur_rate_rub) || 100));
+        }
       })
       .catch(() => {});
   }, []);
 
-  const handleSaveTrancheAmount = async () => {
-    const num = Number(trancheAmtInput.replace(/\s+/g, ''));
-    if (!Number.isFinite(num) || num < 0) return;
-    const res = await fetch('/api/admin/settings', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ tranche_amount_rub: num }),
-    });
-    const data = await res.json();
-    if (res.ok && typeof data.tranche_amount_rub === 'number') {
-      setTrancheAmountRub(data.tranche_amount_rub);
-      setEditingTrancheAmt(false);
+  const handleSaveSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trNum = Number(trancheAmtInput.replace(/\s+/g, ''));
+    const eurNum = Number(eurRateInput.replace(',', '.').replace(/\s+/g, ''));
+    if (!Number.isFinite(trNum) || trNum < 0 || !Number.isFinite(eurNum) || eurNum <= 0) return;
+    setSavingSettings(true);
+    try {
+      const res = await fetch('/api/admin/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tranche_amount_rub: trNum, eur_rate_rub: eurNum }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        if (typeof data.tranche_amount_rub === 'number') setTrancheAmountRub(data.tranche_amount_rub);
+        if (typeof data.eur_rate_rub === 'number') setEurRateRub(data.eur_rate_rub);
+        setIsSettingsOpen(false);
+        setBanner({ type: 'ok', text: 'Настройки сохранены' });
+      }
+    } finally {
+      setSavingSettings(false);
     }
   };
 
@@ -304,45 +321,18 @@ export default function AdminStartupsPage() {
           </div>
           {userRole === 'admin' && (
             <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs shadow-sm">
-              <span className="text-slate-500">1 транш =</span>
-              {editingTrancheAmt ? (
-                <div className="flex items-center gap-1">
-                  <input
-                    type="number"
-                    min={0}
-                    value={trancheAmtInput}
-                    onChange={(e) => setTrancheAmtInput(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') handleSaveTrancheAmount();
-                      if (e.key === 'Escape') setEditingTrancheAmt(false);
-                    }}
-                    className="w-24 rounded border border-slate-300 px-1.5 py-0.5 font-mono text-xs"
-                    autoFocus
-                  />
-                  <button
-                    type="button"
-                    onClick={handleSaveTrancheAmount}
-                    className="rounded bg-indigo-600 px-2 py-0.5 text-[11px] font-medium text-white hover:bg-indigo-700"
-                  >
-                    Ок
-                  </button>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTrancheAmtInput(String(trancheAmountRub));
-                    setEditingTrancheAmt(true);
-                  }}
-                  className="inline-flex items-center gap-1 font-mono font-semibold text-slate-900 hover:text-indigo-600"
-                  title="Изменить сумму 1 транша"
-                >
-                  {trancheAmountRub.toLocaleString('ru-RU')} ₽
-                  <Pencil className="h-3 w-3 text-slate-400" />
-                </button>
-              )}
-            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setTrancheAmtInput(String(trancheAmountRub));
+                setEurRateInput(String(eurRateRub));
+                setIsSettingsOpen(true);
+              }}
+              title="Настройки траншей и курса EUR"
+              className="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white p-2 text-slate-700 shadow-sm hover:bg-slate-50"
+            >
+              <Settings className="h-4 w-4" />
+            </button>
             <button
               onClick={handleCheckAll}
               disabled={checkingAll}
@@ -556,6 +546,67 @@ export default function AdminStartupsPage() {
         </div>
       </div>
       </div>
+
+      {/* Settings Modal */}
+      {isSettingsOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+          <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-lg font-bold text-slate-900">Глобальные настройки</h2>
+              <button
+                type="button"
+                onClick={() => setIsSettingsOpen(false)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <form onSubmit={handleSaveSettings} className="space-y-4">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700">
+                  Сумма 1 транша (₽)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  value={trancheAmtInput}
+                  onChange={(e) => setTrancheAmtInput(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700">
+                  Курс 1 EUR (₽) для TG Ads
+                </label>
+                <input
+                  type="number"
+                  step="0.1"
+                  min={1}
+                  value={eurRateInput}
+                  onChange={(e) => setEurRateInput(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setIsSettingsOpen(false)}
+                  className="rounded-lg border border-slate-300 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  Отмена
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingSettings}
+                  className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                >
+                  {savingSettings ? 'Сохранение...' : 'Сохранить'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Modal */}
       {isModalOpen && (

@@ -5,7 +5,7 @@ export const dynamic = 'force-dynamic';
 
 export async function GET() {
   if (!isSupabaseConfigured()) {
-    return NextResponse.json({ total_budget_rub: 0, tranche_amount_rub: 300000 });
+    return NextResponse.json({ total_budget_rub: 0, tranche_amount_rub: 300000, eur_rate_rub: 100 });
   }
 
   try {
@@ -13,10 +13,15 @@ export async function GET() {
     const { data, error } = await supabase
       .from('dashboard_settings')
       .select('key, value')
-      .in('key', ['total_budget_rub', 'tranche_amount_rub']);
+      .in('key', ['total_budget_rub', 'tranche_amount_rub', 'eur_rate_rub']);
 
     if (error) {
-      return NextResponse.json({ total_budget_rub: 0, tranche_amount_rub: 300000, error: error.message });
+      return NextResponse.json({
+        total_budget_rub: 0,
+        tranche_amount_rub: 300000,
+        eur_rate_rub: 100,
+        error: error.message,
+      });
     }
 
     const map: Record<string, string> = {};
@@ -27,11 +32,13 @@ export async function GET() {
     return NextResponse.json({
       total_budget_rub: map.total_budget_rub ? Number(map.total_budget_rub) || 0 : 0,
       tranche_amount_rub: map.tranche_amount_rub ? Number(map.tranche_amount_rub) || 300000 : 300000,
+      eur_rate_rub: map.eur_rate_rub ? Number(map.eur_rate_rub) || 100 : 100,
     });
   } catch (err) {
     return NextResponse.json({
       total_budget_rub: 0,
       tranche_amount_rub: 300000,
+      eur_rate_rub: 100,
       error: err instanceof Error ? err.message : 'Unknown error',
     });
   }
@@ -61,6 +68,14 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: 'Некорректная сумма транша' }, { status: 400 });
       }
       upserts.push({ key: 'tranche_amount_rub', value: String(Math.round(val)), updated_at: nowIso });
+    }
+
+    if (body?.eur_rate_rub !== undefined) {
+      const val = Number(body.eur_rate_rub);
+      if (!Number.isFinite(val) || val <= 0) {
+        return NextResponse.json({ error: 'Некорректный курс евро' }, { status: 400 });
+      }
+      upserts.push({ key: 'eur_rate_rub', value: String(val), updated_at: nowIso });
     }
 
     if (upserts.length === 0) {

@@ -67,6 +67,13 @@ export async function POST(req: NextRequest) {
       }
     > = {};
 
+    const { data: eurSetting } = await getSupabaseAdmin()
+      .from('dashboard_settings')
+      .select('value')
+      .eq('key', 'eur_rate_rub')
+      .maybeSingle();
+    const eurRateRub = eurSetting?.value ? Number(eurSetting.value) || 100 : 100;
+
     const nowIso = new Date().toISOString();
     let cursor: string | null = null;
     let totalFetched = 0;
@@ -131,7 +138,7 @@ export async function POST(req: NextRequest) {
 
         const rawSpent = Number(r.exchanged_spent ?? r.original_spent ?? 0) || 0;
         const currency = String(r.exchange_currency || r.original_currency || 'EUR').toUpperCase();
-        const spent = currency === 'RUB' ? rawSpent : rawSpent * 100;
+        const spent = currency === 'RUB' ? rawSpent : rawSpent * eurRateRub;
         const views = Math.round(Number(r.views || 0));
         const clicks = Math.round(Number(r.clicks || 0));
         const actions = Math.round(Number(r.actions || 0));
