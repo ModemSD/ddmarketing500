@@ -40,6 +40,7 @@ interface Startup {
   marketing_start_date: string | null;
   is_active: boolean;
   solution_urls?: string[];
+  approved_tranches?: number;
   ad_accounts: AdAccount[];
 }
 
@@ -73,6 +74,10 @@ export default function AdminStartupsPage() {
   const [formApiToken, setFormApiToken] = useState('');
   const [formStartDate, setFormStartDate] = useState('');
   const [formSolutionUrls, setFormSolutionUrls] = useState<string[]>([]);
+  const [formApprovedTranches, setFormApprovedTranches] = useState<number>(0);
+  const [trancheAmountRub, setTrancheAmountRub] = useState<number>(300000);
+  const [editingTrancheAmt, setEditingTrancheAmt] = useState(false);
+  const [trancheAmtInput, setTrancheAmtInput] = useState('300000');
   const [formAccounts, setFormAccounts] = useState<AdAccount[]>([]);
   const [saving, setSaving] = useState(false);
 
@@ -95,7 +100,31 @@ export default function AdminStartupsPage() {
 
   useEffect(() => {
     loadStartups();
+    fetch('/api/admin/settings', { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((d) => {
+        if (d?.tranche_amount_rub) {
+          setTrancheAmountRub(Number(d.tranche_amount_rub) || 300000);
+          setTrancheAmtInput(String(Number(d.tranche_amount_rub) || 300000));
+        }
+      })
+      .catch(() => {});
   }, []);
+
+  const handleSaveTrancheAmount = async () => {
+    const num = Number(trancheAmtInput.replace(/\s+/g, ''));
+    if (!Number.isFinite(num) || num < 0) return;
+    const res = await fetch('/api/admin/settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tranche_amount_rub: num }),
+    });
+    const data = await res.json();
+    if (res.ok && typeof data.tranche_amount_rub === 'number') {
+      setTrancheAmountRub(data.tranche_amount_rub);
+      setEditingTrancheAmt(false);
+    }
+  };
 
   const handleCheckAll = async () => {
     setCheckingAll(true);
@@ -147,6 +176,7 @@ export default function AdminStartupsPage() {
     setFormApiToken('');
     setFormStartDate('');
     setFormSolutionUrls([]);
+    setFormApprovedTranches(0);
     setFormAccounts([]);
     setIsModalOpen(true);
   };
@@ -159,6 +189,7 @@ export default function AdminStartupsPage() {
     setFormApiToken('');
     setFormStartDate(s.marketing_start_date || '');
     setFormSolutionUrls(s.solution_urls || []);
+    setFormApprovedTranches(s.approved_tranches || 0);
     setFormAccounts(s.ad_accounts || []);
     setIsModalOpen(true);
   };
@@ -178,6 +209,7 @@ export default function AdminStartupsPage() {
           api_token: formApiToken || null,
           marketing_start_date: formStartDate || null,
           solution_urls: formSolutionUrls.map((u) => u.trim()).filter(Boolean),
+          approved_tranches: formApprovedTranches,
           ad_accounts: formAccounts,
         }),
       });
@@ -271,7 +303,46 @@ export default function AdminStartupsPage() {
             </p>
           </div>
           {userRole === 'admin' && (
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs shadow-sm">
+              <span className="text-slate-500">1 транш =</span>
+              {editingTrancheAmt ? (
+                <div className="flex items-center gap-1">
+                  <input
+                    type="number"
+                    min={0}
+                    value={trancheAmtInput}
+                    onChange={(e) => setTrancheAmtInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') handleSaveTrancheAmount();
+                      if (e.key === 'Escape') setEditingTrancheAmt(false);
+                    }}
+                    className="w-24 rounded border border-slate-300 px-1.5 py-0.5 font-mono text-xs"
+                    autoFocus
+                  />
+                  <button
+                    type="button"
+                    onClick={handleSaveTrancheAmount}
+                    className="rounded bg-indigo-600 px-2 py-0.5 text-[11px] font-medium text-white hover:bg-indigo-700"
+                  >
+                    Ок
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTrancheAmtInput(String(trancheAmountRub));
+                    setEditingTrancheAmt(true);
+                  }}
+                  className="inline-flex items-center gap-1 font-mono font-semibold text-slate-900 hover:text-indigo-600"
+                  title="Изменить сумму 1 транша"
+                >
+                  {trancheAmountRub.toLocaleString('ru-RU')} ₽
+                  <Pencil className="h-3 w-3 text-slate-400" />
+                </button>
+              )}
+            </div>
             <button
               onClick={handleCheckAll}
               disabled={checkingAll}
@@ -389,6 +460,13 @@ export default function AdminStartupsPage() {
                               </span>
                             </a>
                           ))}
+                        </div>
+                      )}
+                      {(s.approved_tranches || 0) > 0 && (
+                        <div className="mt-1">
+                          <span className="inline-flex items-center rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700">
+                            Траншей: {s.approved_tranches} ({((s.approved_tranches || 0) * trancheAmountRub).toLocaleString('ru-RU')} ₽)
+                          </span>
                         </div>
                       )}
                     </td>
@@ -609,6 +687,22 @@ export default function AdminStartupsPage() {
                     className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                   />
                 </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700">
+                  Одобрено траншей (1 транш = {trancheAmountRub.toLocaleString('ru-RU')} ₽)
+                </label>
+                <select
+                  value={formApprovedTranches}
+                  onChange={(e) => setFormApprovedTranches(Number(e.target.value))}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                >
+                  <option value={0}>0 траншей (0 ₽)</option>
+                  <option value={1}>1 транш ({trancheAmountRub.toLocaleString('ru-RU')} ₽)</option>
+                  <option value={2}>2 транша ({(trancheAmountRub * 2).toLocaleString('ru-RU')} ₽)</option>
+                  <option value={3}>3 транша ({(trancheAmountRub * 3).toLocaleString('ru-RU')} ₽)</option>
+                </select>
               </div>
 
               {/* Ad accounts */}

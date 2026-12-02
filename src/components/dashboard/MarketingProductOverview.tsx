@@ -62,6 +62,8 @@ export function MarketingProductOverview({
   const [prodStartups, setProdStartups] = useState<StartupProduct[]>([]);
   const [mktRows, setMktRows] = useState<MarketingRow[]>([]);
   const [solutionUrlsMap, setSolutionUrlsMap] = useState<Record<string, string[]>>({});
+  const [tranchesMap, setTranchesMap] = useState<Record<string, number>>({});
+  const [trancheAmountRub, setTrancheAmountRub] = useState<number>(300000);
   const [techAuditMap, setTechAuditMap] = useState<
     Record<string, { dau_status: string; dau_comment: string; tool_calls_status: string; tool_calls_comment: string }>
   >({});
@@ -91,18 +93,29 @@ export function MarketingProductOverview({
       fetch('/api/admin/tech-audit', { cache: 'no-store' })
         .then((r) => r.json())
         .catch(() => ({ rows: [] })),
+      fetch('/api/admin/settings', { cache: 'no-store' })
+        .then((r) => r.json())
+        .catch(() => ({ tranche_amount_rub: 300000 })),
     ])
-      .then(([pData, mData, sData, taData]) => {
+      .then(([pData, mData, sData, taData, settingsData]) => {
         if (cancelled) return;
         setProdStartups(pData.startups || []);
         setMktRows(mData.metrics || []);
         const urlMap: Record<string, string[]> = {};
+        const trMap: Record<string, number> = {};
         for (const s of sData?.startups || []) {
           if (Array.isArray(s.solution_urls) && s.solution_urls.length > 0) {
             urlMap[s.id] = s.solution_urls;
           }
+          if (typeof s.approved_tranches === 'number' && s.approved_tranches > 0) {
+            trMap[s.id] = s.approved_tranches;
+          }
         }
         setSolutionUrlsMap(urlMap);
+        setTranchesMap(trMap);
+        if (settingsData?.tranche_amount_rub) {
+          setTrancheAmountRub(Number(settingsData.tranche_amount_rub) || 300000);
+        }
         const taMap: Record<string, { dau_status: string; dau_comment: string; tool_calls_status: string; tool_calls_comment: string }> = {};
         for (const row of taData?.rows || []) {
           taMap[row.startup_id] = {
@@ -518,9 +531,21 @@ export function MarketingProductOverview({
       {projectSpendBars.length > 0 && (
         <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+            <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-900">
               Расход по проектам ({projectSpendBars.length})
               <InfoTip text="Распределение рекламного бюджета по каждому проекту с разбивкой по каналам: Директ (синий), VK Ads (оранжевый), Telegram Ads (зелёный)." />
+              {(() => {
+                const totalAllocated = Object.values(tranchesMap).reduce(
+                  (acc, tr) => acc + tr * trancheAmountRub,
+                  0
+                );
+                if (totalAllocated <= 0) return null;
+                return (
+                  <span className="ml-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">
+                    Выделено всего: {totalAllocated.toLocaleString('ru-RU')} ₽
+                  </span>
+                );
+              })()}
             </div>
             <div className="flex items-center gap-4 text-xs text-slate-600">
               <span className="flex items-center gap-1.5">
@@ -557,8 +582,22 @@ export function MarketingProductOverview({
                     className="h-full bg-emerald-500 transition-opacity group-hover:opacity-95"
                   />
                 </div>
-                <div className="w-24 shrink-0 text-right font-mono text-slate-600">
-                  {Math.round(p.total).toLocaleString('ru-RU')} ₽
+                <div className="w-52 shrink-0 text-right font-mono text-slate-600">
+                  {Math.round(p.total).toLocaleString('ru-RU')}
+                  {(tranchesMap[p.id] || 0) > 0 ? (() => {
+                    const alloc = tranchesMap[p.id] * trancheAmountRub;
+                    const pct = Math.round((p.total / alloc) * 100);
+                    return (
+                      <>
+                        {` / ${alloc.toLocaleString('ru-RU')} ₽ `}
+                        <span className={pct >= 100 ? 'font-semibold text-rose-600' : 'text-slate-400'}>
+                          ({pct}%)
+                        </span>
+                      </>
+                    );
+                  })() : (
+                    ' ₽'
+                  )}
                 </div>
                 <div className="pointer-events-none absolute left-44 -top-8 z-20 hidden rounded-lg bg-slate-900 px-2.5 py-1 text-[10px] text-white shadow-lg whitespace-nowrap group-hover:block">
                   Директ: {Math.round(p.direct).toLocaleString('ru-RU')} ₽

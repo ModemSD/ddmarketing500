@@ -76,6 +76,12 @@ export async function POST(req: NextRequest) {
     if (solutionUrls !== undefined) {
       upsertData.solution_urls = solutionUrls;
     }
+    if (body.approved_tranches !== undefined) {
+      const tr = Number(body.approved_tranches);
+      if (Number.isFinite(tr) && tr >= 0) {
+        upsertData.approved_tranches = Math.floor(tr);
+      }
+    }
 
     if (plainToken) {
       upsertData.api_token_encrypted = encryptToken(plainToken);

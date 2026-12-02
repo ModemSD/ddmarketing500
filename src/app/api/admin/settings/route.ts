@@ -5,7 +5,7 @@ export const dynamic = 'force-dynamic';
 
 export async function GET() {
   if (!isSupabaseConfigured()) {
-    return NextResponse.json({ total_budget_rub: 0 });
+    return NextResponse.json({ total_budget_rub: 0, tranche_amount_rub: 300000 });
   }
 
   try {
@@ -13,18 +13,25 @@ export async function GET() {
     const { data, error } = await supabase
       .from('dashboard_settings')
       .select('key, value')
-      .eq('key', 'total_budget_rub')
-      .maybeSingle();
+      .in('key', ['total_budget_rub', 'tranche_amount_rub']);
 
     if (error) {
-      return NextResponse.json({ total_budget_rub: 0, error: error.message });
+      return NextResponse.json({ total_budget_rub: 0, tranche_amount_rub: 300000, error: error.message });
     }
 
-    const totalBudgetRub = data?.value ? Number(data.value) || 0 : 0;
-    return NextResponse.json({ total_budget_rub: totalBudgetRub });
+    const map: Record<string, string> = {};
+    for (const row of data || []) {
+      map[row.key] = row.value;
+    }
+
+    return NextResponse.json({
+      total_budget_rub: map.total_budget_rub ? Number(map.total_budget_rub) || 0 : 0,
+      tranche_amount_rub: map.tranche_amount_rub ? Number(map.tranche_amount_rub) || 300000 : 300000,
+    });
   } catch (err) {
     return NextResponse.json({
       total_budget_rub: 0,
+      tranche_amount_rub: 300000,
       error: err instanceof Error ? err.message : 'Unknown error',
     });
   }
@@ -37,28 +44,41 @@ export async function POST(req: Request) {
 
   try {
     const body = await req.json();
-    const val = Number(body?.total_budget_rub);
-    if (!Number.isFinite(val) || val < 0) {
-      return NextResponse.json({ error: 'Некорректная сумма бюджета' }, { status: 400 });
+    const upserts: { key: string; value: string; updated_at: string }[] = [];
+    const nowIso = new Date().toISOString();
+
+    if (body?.total_budget_rub !== undefined) {
+      const val = Number(body.total_budget_rub);
+      if (!Number.isFinite(val) || val < 0) {
+        return NextResponse.json({ error: 'Некорректная сумма бюджета' }, { status: 400 });
+      }
+      upserts.push({ key: 'total_budget_rub', value: String(Math.round(val)), updated_at: nowIso });
+    }
+
+    if (body?.tranche_amount_rub !== undefined) {
+      const val = Number(body.tranche_amount_rub);
+      if (!Number.isFinite(val) || val < 0) {
+        return NextResponse.json({ error: 'Некорректная сумма транша' }, { status: 400 });
+      }
+      upserts.push({ key: 'tranche_amount_rub', value: String(Math.round(val)), updated_at: nowIso });
+    }
+
+    if (upserts.length === 0) {
+      return NextResponse.json({ error: 'Нет данных для обновления' }, { status: 400 });
     }
 
     const supabase = getSupabaseAdmin();
     const { error } = await supabase
       .from('dashboard_settings')
-      .upsert(
-        {
-          key: 'total_budget_rub',
-          value: String(Math.round(val)),
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: 'key' }
-      );
+      .upsert(upserts, { onConflict: 'key' });
 
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    return NextResponse.json({ total_budget_rub: Math.round(val) });
+    const result: Record<string, number> = {};
+    for (const u of upserts) result[u.key] = Number(u.value);
+    return NextResponse.json(result);
   } catch (err) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : 'Unknown error' },
