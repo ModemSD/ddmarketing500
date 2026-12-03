@@ -2,8 +2,9 @@
 
 import React, { useEffect, useState } from 'react';
 import { formatDateRu, formatShortDateRu } from '@/lib/dateFormat';
-import { HelpCircle, ArrowRight, ChevronDown, ChevronRight, ExternalLink } from 'lucide-react';
+import { HelpCircle, ArrowRight, ChevronDown, ChevronRight, ExternalLink, Columns, Plus, Trash2, X, Search } from 'lucide-react';
 import { STARTUP_TAXONOMY } from '@/lib/startup-taxonomy';
+import { CustomUnitColumn, UNIT_FORMULA_VARS, evalUnitFormula, validateUnitFormula } from '@/lib/unitFormula';
 
 interface ProductDay {
   date: string;
@@ -12,6 +13,10 @@ interface ProductDay {
   tool_requests: number;
   new_users: number;
   total_users?: number;
+  retained_d1?: number | null;
+  retained_d3?: number | null;
+  retained_d7?: number | null;
+  retained_d14?: number | null;
 }
 
 interface StartupProduct {
@@ -69,7 +74,66 @@ export function MarketingProductOverview({
   >({});
   const [openUrlMenuId, setOpenUrlMenuId] = useState<string | null>(null);
   const [spendChannelFilter, setSpendChannelFilter] = useState<'all' | 'yandex_direct' | 'vk_ads' | 'tg_ads'>('all');
+  const [hiddenUnitCols, setHiddenUnitCols] = useState<Record<string, boolean>>({});
+  const [isColsMenuOpen, setIsColsMenuOpen] = useState(false);
+  const [customUnitCols, setCustomUnitCols] = useState<CustomUnitColumn[]>([]);
+  const [isAddColOpen, setIsAddColOpen] = useState(false);
+  const [newColName, setNewColName] = useState('');
+  const [newColFormula, setNewColFormula] = useState('');
+  const [formulaError, setFormulaError] = useState<string | null>(null);
+  const [unitSearch, setUnitSearch] = useState('');
   const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    try {
+      const savedHidden = localStorage.getItem('d500_unit_hidden_cols');
+      if (savedHidden) setHiddenUnitCols(JSON.parse(savedHidden));
+      const savedCustom = localStorage.getItem('d500_unit_custom_cols');
+      if (savedCustom) setCustomUnitCols(JSON.parse(savedCustom));
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const toggleUnitCol = (colKey: string) => {
+    setHiddenUnitCols((prev) => {
+      const next = { ...prev, [colKey]: !prev[colKey] };
+      try {
+        localStorage.setItem('d500_unit_hidden_cols', JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
+
+  const handleAddCustomCol = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newColName.trim()) return;
+    const err = validateUnitFormula(newColFormula);
+    if (err) {
+      setFormulaError(err);
+      return;
+    }
+    const next: CustomUnitColumn[] = [
+      ...customUnitCols,
+      { id: `custom_${Date.now()}`, name: newColName.trim(), formula: newColFormula.trim() },
+    ];
+    setCustomUnitCols(next);
+    try {
+      localStorage.setItem('d500_unit_custom_cols', JSON.stringify(next));
+    } catch {}
+    setNewColName('');
+    setNewColFormula('');
+    setFormulaError(null);
+    setIsAddColOpen(false);
+  };
+
+  const handleDeleteCustomCol = (id: string) => {
+    const next = customUnitCols.filter((c) => c.id !== id);
+    setCustomUnitCols(next);
+    try {
+      localStorage.setItem('d500_unit_custom_cols', JSON.stringify(next));
+    } catch {}
+  };
   const [sortBy, setSortBy] = useState<'spend' | 'cac' | 'new_users' | 'total_users' | 'dau' | 'avg_dau_7' | 'avg_dau_14' | 'max_dau' | 'depth' | 'cost_dau'>('spend');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const [showAllSpendBars, setShowAllSpendBars] = useState(false);
@@ -205,8 +269,17 @@ export function MarketingProductOverview({
   const unitRows = prodStartups.map((s) => {
     const pDays = s.days || [];
     const sumDau = pDays.reduce((a, d) => a + d.dau, 0);
-    const sumTc = pDays.reduce((a, d) => a + d.llm_requests + d.tool_requests, 0);
+    const sumLlm = pDays.reduce((a, d) => a + d.llm_requests, 0);
+    const sumToolReq = pDays.reduce((a, d) => a + d.tool_requests, 0);
+    const sumTc = sumLlm + sumToolReq;
     const newUsers = pDays.reduce((a, d) => a + d.new_users, 0);
+    const calcRet = (field: 'retained_d1' | 'retained_d3' | 'retained_d7' | 'retained_d14') => {
+      let ret = 0, nw = 0;
+      for (const d of pDays) {
+        if (d[field] != null && d.new_users > 0) { ret += d[field]!; nw += d.new_users; }
+      }
+      return nw > 0 ? Math.round((ret / nw) * 1000) / 10 : 0;
+    };
 
     const mForS = mktRows.filter((r) => r.startup_id === s.id);
     const spend = mForS.reduce((a, r) => a + Number(r.spend || 0), 0);
@@ -233,6 +306,13 @@ export function MarketingProductOverview({
       installs,
       cpi: installs > 0 ? Math.round(spend / installs) : 0,
       sumDau,
+      sumLlm,
+      sumToolReq,
+      sumTc,
+      d1: calcRet('retained_d1'),
+      d3: calcRet('retained_d3'),
+      d7: calcRet('retained_d7'),
+      d14: calcRet('retained_d14'),
       avgDau: pDays.length > 0 ? Math.round(sumDau / pDays.length) : 0,
       avgDau7: sortedDays.slice(0, 7).length > 0
         ? Math.round(sortedDays.slice(0, 7).reduce((a, d) => a + d.dau, 0) / sortedDays.slice(0, 7).length)
@@ -441,7 +521,7 @@ export function MarketingProductOverview({
           </div>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm lg:col-span-2">
+        <div className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-4 shadow-sm lg:col-span-2">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
               Динамика: Расход (₽) vs Новые юзеры
@@ -481,10 +561,10 @@ export function MarketingProductOverview({
               </div>
             </div>
           </div>
-          <div className="flex h-40 items-end gap-1.5 pt-4">
+          <div className="flex h-56 items-end gap-1.5 overflow-x-auto pt-4 pb-1">
             {dailySeries.map((d) => (
-              <div key={d.date} className="group relative flex h-full flex-1 flex-col items-center justify-end">
-                <div className="pointer-events-none absolute -top-2 z-20 hidden -translate-y-full rounded bg-slate-900 px-2 py-1 text-[10px] text-white whitespace-nowrap group-hover:block">
+              <div key={d.date} className="group relative flex h-full min-w-[24px] flex-1 flex-col items-center justify-end">
+                <div className="pointer-events-none absolute top-1 z-20 hidden rounded bg-slate-900 px-2 py-1 text-[10px] text-white whitespace-nowrap shadow-lg group-hover:block">
                   {formatDateRu(d.date)}: {Math.round(d.spend).toLocaleString('ru-RU')} ₽ · {d.newUsers} юзеров
                 </div>
                 <div className="flex h-full w-full items-end gap-0.5">
@@ -501,6 +581,30 @@ export function MarketingProductOverview({
               </div>
             ))}
           </div>
+          {(() => {
+            const fSpend = dailySeries.reduce((a, d) => a + d.spend, 0);
+            const fNew = dailySeries.reduce((a, d) => a + d.newUsers, 0);
+            const daysCnt = dailySeries.length || 1;
+            const fCac = fNew > 0 ? Math.round(fSpend / fNew) : 0;
+            return (
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5 text-xs text-slate-500">
+                <div>
+                  Расход: <span className="font-mono font-semibold text-slate-900">{Math.round(fSpend).toLocaleString('ru-RU')} ₽</span>
+                </div>
+                <div>
+                  New Users: <span className="font-mono font-semibold text-slate-900">{fNew.toLocaleString('ru-RU')}</span>
+                </div>
+                <div>
+                  В день: <span className="font-mono font-semibold text-slate-900">{Math.round(fSpend / daysCnt).toLocaleString('ru-RU')} ₽</span>
+                  {' · '}
+                  <span className="font-mono font-semibold text-slate-900">{Math.round(fNew / daysCnt).toLocaleString('ru-RU')} юз.</span>
+                </div>
+                <div>
+                  CAC: <span className="font-mono font-semibold text-indigo-600">{fCac > 0 ? `${fCac} ₽` : '—'}</span>
+                </div>
+              </div>
+            );
+          })()}
         </div>
       </div>
 
@@ -563,12 +667,31 @@ export function MarketingProductOverview({
             {(showAllSpendBars ? projectSpendBars : projectSpendBars.slice(0, 10)).map((p) => (
               <div
                 key={p.id}
-                className="group relative flex items-center gap-3 rounded-md px-1 py-0.5 text-xs transition-colors hover:bg-slate-50"
+                className="group relative flex flex-col gap-1 rounded-md px-1 py-1 text-xs transition-colors hover:bg-slate-50 sm:flex-row sm:items-center sm:gap-3 sm:py-0.5"
               >
-                <div className="w-40 shrink-0 truncate text-slate-700" title={`${p.id} ${p.name}`}>
-                  <span className="font-mono text-slate-400">{p.id}</span> {p.name}
+                <div className="flex items-center justify-between gap-2 sm:contents">
+                  <div className="truncate text-slate-700 sm:w-40 sm:shrink-0" title={`${p.id} ${p.name}`}>
+                    <span className="font-mono text-slate-400">{p.id}</span> {p.name}
+                  </div>
+                  <div className="shrink-0 text-right font-mono text-[11px] text-slate-600 sm:order-3 sm:w-52 sm:text-xs">
+                    {Math.round(p.total).toLocaleString('ru-RU')}
+                    {(tranchesMap[p.id] || 0) > 0 ? (() => {
+                      const alloc = tranchesMap[p.id] * trancheAmountRub;
+                      const pct = Math.round((p.total / alloc) * 100);
+                      return (
+                        <>
+                          {` / ${alloc.toLocaleString('ru-RU')} ₽ `}
+                          <span className={pct >= 100 ? 'font-semibold text-rose-600' : 'text-slate-400'}>
+                            ({pct}%)
+                          </span>
+                        </>
+                      );
+                    })() : (
+                      ' ₽'
+                    )}
+                  </div>
                 </div>
-                <div className="flex h-4 flex-1 overflow-hidden rounded bg-slate-100 transition-transform duration-200 group-hover:scale-y-110">
+                <div className="flex h-3 w-full overflow-hidden rounded bg-slate-100 transition-transform duration-200 group-hover:scale-y-110 sm:order-2 sm:h-4 sm:flex-1">
                   <div
                     style={{ width: `${(p.direct / maxProjectSpend) * 100}%` }}
                     className="h-full bg-blue-500 transition-opacity group-hover:opacity-95"
@@ -581,23 +704,6 @@ export function MarketingProductOverview({
                     style={{ width: `${(p.tg / maxProjectSpend) * 100}%` }}
                     className="h-full bg-emerald-500 transition-opacity group-hover:opacity-95"
                   />
-                </div>
-                <div className="w-52 shrink-0 text-right font-mono text-slate-600">
-                  {Math.round(p.total).toLocaleString('ru-RU')}
-                  {(tranchesMap[p.id] || 0) > 0 ? (() => {
-                    const alloc = tranchesMap[p.id] * trancheAmountRub;
-                    const pct = Math.round((p.total / alloc) * 100);
-                    return (
-                      <>
-                        {` / ${alloc.toLocaleString('ru-RU')} ₽ `}
-                        <span className={pct >= 100 ? 'font-semibold text-rose-600' : 'text-slate-400'}>
-                          ({pct}%)
-                        </span>
-                      </>
-                    );
-                  })() : (
-                    ' ₽'
-                  )}
                 </div>
                 <div className="pointer-events-none absolute left-44 -top-8 z-20 hidden rounded-lg bg-slate-900 px-2.5 py-1 text-[10px] text-white shadow-lg whitespace-nowrap group-hover:block">
                   Директ: {Math.round(p.direct).toLocaleString('ru-RU')} ₽
@@ -630,7 +736,7 @@ export function MarketingProductOverview({
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
-                  <tr className="border-b border-slate-200 text-slate-500">
+                  <tr className="border-b border-slate-200 text-slate-500 whitespace-nowrap">
                     <th className="py-2">Неделя с</th>
                     <th className="py-2 text-right">Дней</th>
                     <th className="py-2 text-right">Расход, ₽</th>
@@ -795,7 +901,7 @@ export function MarketingProductOverview({
             </div>
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-slate-200 text-slate-500">
+                <tr className="border-b border-slate-200 text-slate-500 whitespace-nowrap">
                   <th className="w-6 py-2"></th>
                   <th className="py-2">
                     {taxonomyTab === 'domain'
@@ -845,7 +951,7 @@ export function MarketingProductOverview({
                           <td colSpan={8} className="px-6 py-2">
                             <table className="w-full text-left text-[11px]">
                               <thead>
-                                <tr className="border-b border-slate-200 text-slate-500">
+                                <tr className="border-b border-slate-200 text-slate-500 whitespace-nowrap">
                                   <th className="py-1">Проект</th>
                                   <th className="py-1 text-right">Расход (₽)</th>
                                   <th className="py-1 text-right">New Users</th>
@@ -944,51 +1050,204 @@ export function MarketingProductOverview({
       })()}
 
       {/* 8. Сводная таблица Unit-экономики */}
+      {(() => {
+        const periodDays = Math.max(
+          1,
+          Math.round(
+            (new Date(dateTo + 'T00:00:00Z').getTime() - new Date(dateFrom + 'T00:00:00Z').getTime()) /
+              (24 * 3600 * 1000)
+          ) + 1
+        );
+        const unitColsMeta = [
+          { key: 'format', label: 'Форм-фактор' },
+          { key: 'spend', label: 'Расход (₽)' },
+          { key: 'new_users', label: 'New Users' },
+          { key: 'total_users', label: 'Total Users' },
+          { key: 'cac', label: 'CAC (₽)' },
+          { key: 'cpi', label: 'CPI (₽)' },
+          { key: 'dau', label: 'Ср. DAU' },
+          { key: 'avg_dau_7', label: 'Ср. DAU 7д' },
+          { key: 'avg_dau_14', label: 'Ср. DAU 14д' },
+          { key: 'max_dau', label: 'Макс. DAU' },
+          { key: 'depth', label: 'Ср. глубина ИИ' },
+          { key: 'cost_dau', label: 'Цена 1 DAU' },
+        ];
+        const isVis = (k: string) => !hiddenUnitCols[k];
+
+        return (
       <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-        <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-900">
-          Unit-экономика по всем проектам
-          <InfoTip text="CAC = Расход / New Users (стоимость привлечения реального пользователя). Цена 1 DAU = Расход / Сумма DAU. Глубина = Tool Calls / DAU. Кликните по заголовку колонки для сортировки." />
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+            Unit-экономика по всем проектам
+            <InfoTip text="CAC = Расход / New Users (стоимость привлечения реального пользователя). Цена 1 DAU = Расход / Сумма DAU. Глубина = Tool Calls / DAU. Кликните по заголовку колонки для сортировки." />
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative">
+              <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400" />
+              <input
+                type="text"
+                value={unitSearch}
+                onChange={(e) => setUnitSearch(e.target.value)}
+                placeholder="Поиск по ID или названию..."
+                className="w-52 rounded-lg border border-slate-200 bg-white pl-8 pr-3 py-1.5 text-xs outline-none focus:border-indigo-500"
+              />
+            </div>
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setIsColsMenuOpen((v) => !v)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              >
+                <Columns className="h-3.5 w-3.5 text-slate-500" />
+                Столбцы
+              </button>
+              {isColsMenuOpen && (
+                <div className="absolute right-0 top-9 z-40 w-56 rounded-xl border border-slate-200 bg-white p-2 shadow-xl">
+                  <div className="mb-1.5 flex items-center justify-between px-1.5 text-[11px] font-semibold text-slate-500">
+                    <span>Видимые столбцы</span>
+                    <button
+                      type="button"
+                      onClick={() => setIsColsMenuOpen(false)}
+                      className="text-slate-400 hover:text-slate-600"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                  <div className="max-h-64 space-y-1 overflow-y-auto">
+                    {unitColsMeta.map((c) => (
+                      <label
+                        key={c.key}
+                        className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 text-xs text-slate-700 hover:bg-slate-50"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={isVis(c.key)}
+                          onChange={() => toggleUnitCol(c.key)}
+                          className="rounded border-slate-300 text-indigo-600"
+                        />
+                        <span>{c.label}</span>
+                      </label>
+                    ))}
+                    {customUnitCols.map((cc) => (
+                      <div
+                        key={cc.id}
+                        className="flex items-center justify-between rounded px-1.5 py-1 text-xs text-slate-700 hover:bg-slate-50"
+                      >
+                        <label className="flex cursor-pointer items-center gap-2 truncate">
+                          <input
+                            type="checkbox"
+                            checked={isVis(cc.id)}
+                            onChange={() => toggleUnitCol(cc.id)}
+                            className="rounded border-slate-300 text-indigo-600"
+                          />
+                          <span className="truncate">{cc.name}</span>
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteCustomCol(cc.id)}
+                          title="Удалить столбец"
+                          className="ml-1 text-slate-400 hover:text-rose-600"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsAddColOpen(true)}
+              className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-slate-800"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Добавить столбец
+            </button>
+          </div>
         </div>
         <table className="w-full text-left text-xs">
           <thead>
-            <tr className="border-b border-slate-200 text-slate-500">
+            <tr className="border-b border-slate-200 text-slate-500 whitespace-nowrap">
               <th className="py-2">Проект</th>
-              <th className="py-2">Форм-фактор</th>
-              <th onClick={() => handleSort('spend')} className="cursor-pointer py-2 text-right hover:text-slate-900">
-                Расход (₽) {sortBy === 'spend' ? (sortDir === 'desc' ? '↓' : '↑') : ''}
-              </th>
-              <th onClick={() => handleSort('new_users')} className="cursor-pointer py-2 text-right hover:text-slate-900">
-                New Users {sortBy === 'new_users' ? (sortDir === 'desc' ? '↓' : '↑') : ''}
-              </th>
-              <th onClick={() => handleSort('total_users')} className="cursor-pointer py-2 text-right hover:text-slate-900">
-                Total Users {sortBy === 'total_users' ? (sortDir === 'desc' ? '↓' : '↑') : ''}
-              </th>
-              <th onClick={() => handleSort('cac')} className="cursor-pointer py-2 text-right hover:text-slate-900">
-                CAC (₽) {sortBy === 'cac' ? (sortDir === 'desc' ? '↓' : '↑') : ''}
-              </th>
-              <th className="py-2 text-right">CPI (₽)</th>
-              <th onClick={() => handleSort('dau')} className="cursor-pointer py-2 text-right hover:text-slate-900">
-                Ср. DAU {sortBy === 'dau' ? (sortDir === 'desc' ? '↓' : '↑') : ''}
-              </th>
-              <th onClick={() => handleSort('avg_dau_7')} className="cursor-pointer py-2 text-right hover:text-slate-900">
-                Ср. DAU 7д {sortBy === 'avg_dau_7' ? (sortDir === 'desc' ? '↓' : '↑') : ''}
-              </th>
-              <th onClick={() => handleSort('avg_dau_14')} className="cursor-pointer py-2 text-right hover:text-slate-900">
-                Ср. DAU 14д {sortBy === 'avg_dau_14' ? (sortDir === 'desc' ? '↓' : '↑') : ''}
-              </th>
-              <th onClick={() => handleSort('max_dau')} className="cursor-pointer py-2 text-right hover:text-slate-900">
-                Макс. DAU {sortBy === 'max_dau' ? (sortDir === 'desc' ? '↓' : '↑') : ''}
-              </th>
-              <th onClick={() => handleSort('depth')} className="cursor-pointer py-2 text-right hover:text-slate-900">
-                Ср. глубина ИИ {sortBy === 'depth' ? (sortDir === 'desc' ? '↓' : '↑') : ''}
-              </th>
-              <th onClick={() => handleSort('cost_dau')} className="cursor-pointer py-2 text-right hover:text-slate-900">
-                Цена 1 DAU {sortBy === 'cost_dau' ? (sortDir === 'desc' ? '↓' : '↑') : ''}
-              </th>
+              {isVis('format') && <th className="py-2">Форм-фактор</th>}
+              {isVis('spend') && (
+                <th onClick={() => handleSort('spend')} className="cursor-pointer py-2 text-right hover:text-slate-900">
+                  Расход (₽) {sortBy === 'spend' ? (sortDir === 'desc' ? '↓' : '↑') : ''}
+                </th>
+              )}
+              {isVis('new_users') && (
+                <th onClick={() => handleSort('new_users')} className="cursor-pointer py-2 text-right hover:text-slate-900">
+                  New Users {sortBy === 'new_users' ? (sortDir === 'desc' ? '↓' : '↑') : ''}
+                </th>
+              )}
+              {isVis('total_users') && (
+                <th onClick={() => handleSort('total_users')} className="cursor-pointer py-2 text-right hover:text-slate-900">
+                  Total Users {sortBy === 'total_users' ? (sortDir === 'desc' ? '↓' : '↑') : ''}
+                </th>
+              )}
+              {isVis('cac') && (
+                <th onClick={() => handleSort('cac')} className="cursor-pointer py-2 text-right hover:text-slate-900">
+                  CAC (₽) {sortBy === 'cac' ? (sortDir === 'desc' ? '↓' : '↑') : ''}
+                </th>
+              )}
+              {isVis('cpi') && <th className="py-2 text-right">CPI (₽)</th>}
+              {isVis('dau') && (
+                <th onClick={() => handleSort('dau')} className="cursor-pointer py-2 text-right hover:text-slate-900">
+                  Ср. DAU {sortBy === 'dau' ? (sortDir === 'desc' ? '↓' : '↑') : ''}
+                </th>
+              )}
+              {isVis('avg_dau_7') && (
+                <th onClick={() => handleSort('avg_dau_7')} className="cursor-pointer py-2 text-right hover:text-slate-900">
+                  Ср. DAU 7д {sortBy === 'avg_dau_7' ? (sortDir === 'desc' ? '↓' : '↑') : ''}
+                </th>
+              )}
+              {isVis('avg_dau_14') && (
+                <th onClick={() => handleSort('avg_dau_14')} className="cursor-pointer py-2 text-right hover:text-slate-900">
+                  Ср. DAU 14д {sortBy === 'avg_dau_14' ? (sortDir === 'desc' ? '↓' : '↑') : ''}
+                </th>
+              )}
+              {isVis('max_dau') && (
+                <th onClick={() => handleSort('max_dau')} className="cursor-pointer py-2 text-right hover:text-slate-900">
+                  Макс. DAU {sortBy === 'max_dau' ? (sortDir === 'desc' ? '↓' : '↑') : ''}
+                </th>
+              )}
+              {isVis('depth') && (
+                <th onClick={() => handleSort('depth')} className="cursor-pointer py-2 text-right hover:text-slate-900">
+                  Ср. глубина ИИ {sortBy === 'depth' ? (sortDir === 'desc' ? '↓' : '↑') : ''}
+                </th>
+              )}
+              {isVis('cost_dau') && (
+                <th onClick={() => handleSort('cost_dau')} className="cursor-pointer py-2 text-right hover:text-slate-900">
+                  Цена 1 DAU {sortBy === 'cost_dau' ? (sortDir === 'desc' ? '↓' : '↑') : ''}
+                </th>
+              )}
+              {customUnitCols.filter((cc) => isVis(cc.id)).map((cc) => (
+                <th key={cc.id} className="py-2 text-right" title={cc.formula}>
+                  <div className="inline-flex items-center justify-end gap-1">
+                    <span>{cc.name}</span>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteCustomCol(cc.id)}
+                      title="Удалить столбец"
+                      className="text-slate-300 hover:text-rose-600"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </div>
+                </th>
+              ))}
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 font-mono">
-            {sortedUnit.map((r) => (
+            {sortedUnit
+              .filter(
+                (r) =>
+                  !unitSearch.trim() ||
+                  r.name.toLowerCase().includes(unitSearch.toLowerCase()) ||
+                  r.id.toLowerCase().includes(unitSearch.toLowerCase())
+              )
+              .map((r) => (
               <tr
                 key={r.id}
                 onClick={() => setDetailStartup({ id: r.id, name: r.name })}
@@ -1076,78 +1335,220 @@ export function MarketingProductOverview({
                     })()}
                   </div>
                 </td>
-                <td className="max-w-[170px] py-2 pr-3 font-sans text-[10px] leading-tight text-slate-500">
-                  {(STARTUP_TAXONOMY[r.id]?.multiFormats || []).join(', ') || '—'}
-                </td>
-                <td className="py-2 text-right font-semibold">{Math.round(r.spend).toLocaleString('ru-RU')}</td>
-                <td className="py-2 text-right">{r.newUsers.toLocaleString('ru-RU')}</td>
-                <td className="py-2 text-right">{r.totalUsers.toLocaleString('ru-RU')}</td>
-                <td className="py-2 text-right font-semibold text-indigo-600">{r.cac > 0 ? r.cac : '—'}</td>
-                <td className="py-2 text-right">{r.cpi > 0 ? r.cpi : '—'}</td>
-                <td className="py-2 text-right">
-                  <div className="inline-flex items-center justify-end gap-1">
-                    <span>{r.avgDau.toLocaleString('ru-RU')}</span>
-                    {STARTUP_TAXONOMY[r.id]?.dauDefinition && (
-                      <div
-                        className="group relative inline-flex items-center font-sans"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <HelpCircle className="h-3.5 w-3.5 cursor-help text-slate-400 hover:text-indigo-600" />
-                        <div className="pointer-events-none absolute right-0 top-5 z-30 hidden w-80 rounded-lg bg-slate-900 p-2.5 text-left text-[11px] font-normal leading-relaxed text-white shadow-xl group-hover:block">
-                          <div className="mb-1 font-semibold text-indigo-300">Как считается DAU:</div>
-                          {STARTUP_TAXONOMY[r.id].dauDefinition}
+                {isVis('format') && (
+                  <td className="max-w-[170px] py-2 pr-3 font-sans text-[10px] leading-tight text-slate-500">
+                    {(STARTUP_TAXONOMY[r.id]?.multiFormats || []).join(', ') || '—'}
+                  </td>
+                )}
+                {isVis('spend') && (
+                  <td className="py-2 text-right font-semibold">{Math.round(r.spend).toLocaleString('ru-RU')}</td>
+                )}
+                {isVis('new_users') && <td className="py-2 text-right">{r.newUsers.toLocaleString('ru-RU')}</td>}
+                {isVis('total_users') && <td className="py-2 text-right">{r.totalUsers.toLocaleString('ru-RU')}</td>}
+                {isVis('cac') && (
+                  <td className="py-2 text-right font-semibold text-indigo-600">{r.cac > 0 ? r.cac : '—'}</td>
+                )}
+                {isVis('cpi') && <td className="py-2 text-right">{r.cpi > 0 ? r.cpi : '—'}</td>}
+                {isVis('dau') && (
+                  <td className="py-2 text-right">
+                    <div className="inline-flex items-center justify-end gap-1">
+                      <span>{r.avgDau.toLocaleString('ru-RU')}</span>
+                      {STARTUP_TAXONOMY[r.id]?.dauDefinition && (
+                        <div
+                          className="group relative inline-flex items-center font-sans"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <HelpCircle className="h-3.5 w-3.5 cursor-help text-slate-400 hover:text-indigo-600" />
+                          <div className="pointer-events-none absolute right-0 top-5 z-30 hidden w-80 rounded-lg bg-slate-900 p-2.5 text-left text-[11px] font-normal leading-relaxed text-white shadow-xl group-hover:block">
+                            <div className="mb-1 font-semibold text-indigo-300">Как считается DAU:</div>
+                            {STARTUP_TAXONOMY[r.id].dauDefinition}
+                          </div>
                         </div>
-                      </div>
-                    )}
-                  </div>
-                </td>
-                <td className="py-2 text-right">{r.avgDau7.toLocaleString('ru-RU')}</td>
-                <td className="py-2 text-right">{r.avgDau14.toLocaleString('ru-RU')}</td>
-                <td className="py-2 text-right">{r.maxDau.toLocaleString('ru-RU')}</td>
-                <td className="py-2 text-right">{r.depth}</td>
-                <td className="py-2 text-right">{r.costPerDau > 0 ? r.costPerDau : '—'}</td>
+                      )}
+                    </div>
+                  </td>
+                )}
+                {isVis('avg_dau_7') && <td className="py-2 text-right">{r.avgDau7.toLocaleString('ru-RU')}</td>}
+                {isVis('avg_dau_14') && <td className="py-2 text-right">{r.avgDau14.toLocaleString('ru-RU')}</td>}
+                {isVis('max_dau') && <td className="py-2 text-right">{r.maxDau.toLocaleString('ru-RU')}</td>}
+                {isVis('depth') && <td className="py-2 text-right">{r.depth}</td>}
+                {isVis('cost_dau') && <td className="py-2 text-right">{r.costPerDau > 0 ? r.costPerDau : '—'}</td>}
+                {customUnitCols.filter((cc) => isVis(cc.id)).map((cc) => {
+                  const val = evalUnitFormula(cc.formula, {
+                    spend: r.spend,
+                    new_users: r.newUsers,
+                    total_users: r.totalUsers,
+                    dau: r.sumDau,
+                    avg_dau: r.avgDau,
+                    max_dau: r.maxDau,
+                    tool_calls: r.sumTc,
+                    llm_requests: r.sumLlm,
+                    tool_requests: r.sumToolReq,
+                    depth: r.depth,
+                    d1: r.d1,
+                    d3: r.d3,
+                    d7: r.d7,
+                    d14: r.d14,
+                    cac: r.cac,
+                    cpi: r.cpi,
+                    days: periodDays,
+                  });
+                  return (
+                    <td key={cc.id} className="py-2 text-right font-mono text-slate-700">
+                      {val !== null ? (Math.round(val * 10) / 10).toLocaleString('ru-RU') : '—'}
+                    </td>
+                  );
+                })}
               </tr>
             ))}
           </tbody>
           <tfoot>
             <tr className="border-t-2 border-slate-200 bg-slate-50 font-mono font-semibold text-slate-900">
               <td className="py-2.5 font-sans">Итого / Среднее ({sortedUnit.length})</td>
-              <td className="py-2.5" />
-              <td className="py-2.5 text-right">{Math.round(totalSpend).toLocaleString('ru-RU')}</td>
-              <td className="py-2.5 text-right">{totalNewUsers.toLocaleString('ru-RU')}</td>
-              <td className="py-2.5 text-right">{sortedUnit.reduce((a, r) => a + r.totalUsers, 0).toLocaleString('ru-RU')}</td>
-              <td className="py-2.5 text-right text-indigo-600">
-                {totalNewUsers > 0 ? Math.round(totalSpend / totalNewUsers) : '—'}
-              </td>
-              <td className="py-2.5 text-right">
-                {totalInstalls > 0 ? Math.round(totalSpend / totalInstalls) : '—'}
-              </td>
-              <td className="py-2.5 text-right">
-                {sortedUnit.length > 0 ? Math.round(sortedUnit.reduce((a, r) => a + r.avgDau, 0) / sortedUnit.length).toLocaleString('ru-RU') : '—'}
-              </td>
-              <td className="py-2.5 text-right">
-                {sortedUnit.length > 0 ? Math.round(sortedUnit.reduce((a, r) => a + r.avgDau7, 0) / sortedUnit.length).toLocaleString('ru-RU') : '—'}
-              </td>
-              <td className="py-2.5 text-right">
-                {sortedUnit.length > 0 ? Math.round(sortedUnit.reduce((a, r) => a + r.avgDau14, 0) / sortedUnit.length).toLocaleString('ru-RU') : '—'}
-              </td>
-              <td className="py-2.5 text-right">
-                {sortedUnit.reduce((a, r) => a + r.maxDau, 0).toLocaleString('ru-RU')}
-              </td>
-              <td className="py-2.5 text-right">
-                {sortedUnit.length > 0
-                  ? (sortedUnit.reduce((a, r) => a + r.depth, 0) / sortedUnit.length).toFixed(1)
-                  : '—'}
-              </td>
-              <td className="py-2.5 text-right">
-                {sortedUnit.reduce((a, r) => a + r.sumDau, 0) > 0
-                  ? Math.round(totalSpend / sortedUnit.reduce((a, r) => a + r.sumDau, 0))
-                  : '—'}
-              </td>
+              {isVis('format') && <td className="py-2.5" />}
+              {isVis('spend') && <td className="py-2.5 text-right">{Math.round(totalSpend).toLocaleString('ru-RU')}</td>}
+              {isVis('new_users') && <td className="py-2.5 text-right">{totalNewUsers.toLocaleString('ru-RU')}</td>}
+              {isVis('total_users') && (
+                <td className="py-2.5 text-right">{sortedUnit.reduce((a, r) => a + r.totalUsers, 0).toLocaleString('ru-RU')}</td>
+              )}
+              {isVis('cac') && (
+                <td className="py-2.5 text-right text-indigo-600">
+                  {totalNewUsers > 0 ? Math.round(totalSpend / totalNewUsers) : '—'}
+                </td>
+              )}
+              {isVis('cpi') && (
+                <td className="py-2.5 text-right">
+                  {totalInstalls > 0 ? Math.round(totalSpend / totalInstalls) : '—'}
+                </td>
+              )}
+              {isVis('dau') && (
+                <td className="py-2.5 text-right">
+                  {sortedUnit.length > 0 ? Math.round(sortedUnit.reduce((a, r) => a + r.avgDau, 0) / sortedUnit.length).toLocaleString('ru-RU') : '—'}
+                </td>
+              )}
+              {isVis('avg_dau_7') && (
+                <td className="py-2.5 text-right">
+                  {sortedUnit.length > 0 ? Math.round(sortedUnit.reduce((a, r) => a + r.avgDau7, 0) / sortedUnit.length).toLocaleString('ru-RU') : '—'}
+                </td>
+              )}
+              {isVis('avg_dau_14') && (
+                <td className="py-2.5 text-right">
+                  {sortedUnit.length > 0 ? Math.round(sortedUnit.reduce((a, r) => a + r.avgDau14, 0) / sortedUnit.length).toLocaleString('ru-RU') : '—'}
+                </td>
+              )}
+              {isVis('max_dau') && (
+                <td className="py-2.5 text-right">
+                  {sortedUnit.reduce((a, r) => a + r.maxDau, 0).toLocaleString('ru-RU')}
+                </td>
+              )}
+              {isVis('depth') && (
+                <td className="py-2.5 text-right">
+                  {sortedUnit.length > 0
+                    ? (sortedUnit.reduce((a, r) => a + r.depth, 0) / sortedUnit.length).toFixed(1)
+                    : '—'}
+                </td>
+              )}
+              {isVis('cost_dau') && (
+                <td className="py-2.5 text-right">
+                  {sortedUnit.reduce((a, r) => a + r.sumDau, 0) > 0
+                    ? Math.round(totalSpend / sortedUnit.reduce((a, r) => a + r.sumDau, 0))
+                    : '—'}
+                </td>
+              )}
+              {customUnitCols.filter((cc) => isVis(cc.id)).map((cc) => (
+                <td key={cc.id} className="py-2.5" />
+              ))}
             </tr>
           </tfoot>
         </table>
       </div>
+        );
+      })()}
+
+      {/* Модалка создания кастомного столбца */}
+      {isAddColOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+            <div className="mb-4 flex items-center justify-between">
+              <h3 className="text-base font-bold text-slate-900">Новый столбец по формуле</h3>
+              <button
+                type="button"
+                onClick={() => setIsAddColOpen(false)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <form onSubmit={handleAddCustomCol} className="space-y-4">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700">
+                  Название столбца
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={newColName}
+                  onChange={(e) => setNewColName(e.target.value)}
+                  placeholder="Например: TC / день"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700">
+                  Формула (например: [tool_calls] / [days] или [dau] / 14)
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={newColFormula}
+                  onChange={(e) => {
+                    setNewColFormula(e.target.value);
+                    if (formulaError) setFormulaError(null);
+                  }}
+                  placeholder="[tool_calls] / [days]"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+                />
+                {formulaError && (
+                  <p className="mt-1 text-xs text-rose-600">{formulaError}</p>
+                )}
+              </div>
+              <div>
+                <div className="mb-1.5 text-[11px] font-medium text-slate-500">
+                  Нажмите на переменную, чтобы вставить в формулу:
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {UNIT_FORMULA_VARS.map((v) => (
+                    <button
+                      key={v.key}
+                      type="button"
+                      onClick={() => setNewColFormula((prev) => `${prev}${prev && !prev.endsWith(' ') ? ' ' : ''}[${v.key}]`)}
+                      className="rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] text-slate-700 hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700"
+                      title={`[${v.key}]`}
+                    >
+                      {v.label} <span className="font-mono text-slate-400">[{v.key}]</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setIsAddColOpen(false)}
+                  className="rounded-lg border border-slate-300 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  Отмена
+                </button>
+                <button
+                  type="submit"
+                  className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-medium text-white hover:bg-slate-800"
+                >
+                  Добавить
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {detailStartup && (() => {
         const pObj = prodStartups.find((s) => s.id === detailStartup.id);
@@ -1187,7 +1588,7 @@ export function MarketingProductOverview({
               </div>
               <table className="w-full text-left text-xs">
                 <thead>
-                  <tr className="border-b border-slate-200 text-slate-500">
+                  <tr className="border-b border-slate-200 text-slate-500 whitespace-nowrap">
                     <th className="py-2">Дата</th>
                     <th className="py-2 text-right">Расход (₽)</th>
                     <th className="py-2 text-right">New Users</th>

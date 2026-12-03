@@ -14,6 +14,8 @@ import {
   Megaphone,
   History,
   ClipboardCheck,
+  Menu,
+  X,
 } from "lucide-react";
 
 export type SidebarTabId = "dashboard" | "telegram_bot";
@@ -58,6 +60,7 @@ export function AppNav({
 }: AppNavProps) {
   const pathname = usePathname();
   const [mounted, setMounted] = React.useState(false);
+  const [mobileOpen, setMobileOpen] = React.useState(false);
   React.useEffect(() => {
     setMounted(true);
   }, []);
@@ -70,17 +73,134 @@ export function AppNav({
   const isSubPage = isStartupsPage || isProductMetricsPage || isMarketingPage || isLogsPage || isTechAuditPage;
 
   return (
-    <aside
-      className={`bg-white border-r border-slate-200/80 flex flex-col justify-between shrink-0 transition-all duration-200 select-none h-screen sticky top-0 ${
-        collapsed ? "w-20" : "w-64"
-      }`}
-    >
+    <>
+      {/* Мобильная верхняя панель */}
+      <div className="md:hidden sticky top-0 z-40 flex h-14 items-center justify-between border-b border-slate-200 bg-white px-4">
+        <span className="font-extrabold text-sm tracking-tight text-slate-900">
+          DISRUPT x SBER500
+        </span>
+        <button
+          type="button"
+          onClick={() => setMobileOpen(true)}
+          className="rounded-lg p-2 text-slate-600 hover:bg-slate-100"
+          aria-label="Открыть меню"
+        >
+          <Menu className="h-5 w-5" />
+        </button>
+      </div>
+
+      {/* Мобильный выдвижной сайдбар */}
+      {mobileOpen && (
+        <div className="fixed inset-0 z-50 flex md:hidden">
+          <div
+            className="fixed inset-0 bg-slate-900/50"
+            onClick={() => setMobileOpen(false)}
+          />
+          <div className="relative z-10 flex h-full w-64 flex-col justify-between bg-white shadow-xl">
+            <div className="overflow-y-auto">
+              <div className="flex h-14 items-center justify-between border-b border-slate-100 px-4">
+                <span className="font-extrabold text-sm tracking-tight text-slate-900">
+                  DISRUPT x SBER500
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setMobileOpen(false)}
+                  className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+              <nav className="p-3 space-y-1">
+                {SIDEBAR_ITEMS.filter((item) => effectiveRole === "admin" || item.id === "dashboard").map((item) => {
+                  const Icon = item.icon;
+                  const isActive = !isSubPage && activeSection === item.id;
+                  return (
+                    <div key={item.id} className="space-y-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onSelectSection(item.id);
+                          setMobileOpen(false);
+                        }}
+                        className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-[13px] ${
+                          isActive
+                            ? "bg-indigo-50 text-indigo-700 font-semibold"
+                            : "font-medium text-slate-600 hover:bg-slate-50"
+                        }`}
+                      >
+                        <div className="flex items-center gap-3 truncate">
+                          <Icon className={`w-4 h-4 shrink-0 ${isActive ? "text-indigo-600" : "text-slate-400"}`} />
+                          <span className="truncate">{item.label}</span>
+                        </div>
+                      </button>
+                      {item.id === "dashboard" && (
+                        <div className="pl-6 space-y-0.5">
+                          {effectiveRole === "admin" && (
+                            <Link href="/admin/startups" onClick={() => setMobileOpen(false)} className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-[12px] ${isStartupsPage ? "bg-indigo-50 text-indigo-700 font-semibold" : "text-slate-600 hover:bg-slate-50"}`}>
+                              <Database className="w-3.5 h-3.5 shrink-0" />
+                              <span>Стартапы и API</span>
+                            </Link>
+                          )}
+                          <Link href="/admin/product-metrics" onClick={() => setMobileOpen(false)} className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-[12px] ${isProductMetricsPage ? "bg-indigo-50 text-indigo-700 font-semibold" : "text-slate-600 hover:bg-slate-50"}`}>
+                            <BarChart3 className="w-3.5 h-3.5 shrink-0" />
+                            <span>Продуктовые метрики</span>
+                          </Link>
+                          <Link href="/admin/marketing" onClick={() => setMobileOpen(false)} className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-[12px] ${isMarketingPage ? "bg-indigo-50 text-indigo-700 font-semibold" : "text-slate-600 hover:bg-slate-50"}`}>
+                            <Megaphone className="w-3.5 h-3.5 shrink-0" />
+                            <span>Маркетинг</span>
+                          </Link>
+                          <Link href="/admin/tech-audit" onClick={() => setMobileOpen(false)} className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-[12px] ${isTechAuditPage ? "bg-indigo-50 text-indigo-700 font-semibold" : "text-slate-600 hover:bg-slate-50"}`}>
+                            <ClipboardCheck className="w-3.5 h-3.5 shrink-0" />
+                            <span>Тех аудит</span>
+                          </Link>
+                          {effectiveRole === "admin" && (
+                            <Link href="/admin/logs" onClick={() => setMobileOpen(false)} className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-[12px] ${isLogsPage ? "bg-indigo-50 text-indigo-700 font-semibold" : "text-slate-600 hover:bg-slate-50"}`}>
+                              <History className="w-3.5 h-3.5 shrink-0" />
+                              <span>Логи</span>
+                            </Link>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </nav>
+            </div>
+            <div className="p-3 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileOpen(false);
+                  onLogout();
+                }}
+                className="w-full flex items-center gap-3 px-3.5 py-2 rounded-xl text-[13px] font-medium text-rose-600 hover:bg-rose-50"
+              >
+                <LogOut className="w-4 h-4 shrink-0" />
+                <span>Выйти</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Десктопный сайдбар */}
+      <aside
+        className={`hidden md:flex bg-white border-r border-slate-200/80 flex-col justify-between shrink-0 transition-all duration-200 select-none h-screen sticky top-0 ${
+          collapsed ? "w-20" : "w-64"
+        }`}
+      >
       {/* Верхняя часть: DUSRUPT + Список вкладок */}
       <div>
-        <div className="h-16 px-5 border-b border-slate-100 flex items-center">
-          <span className="font-extrabold text-sm tracking-tight text-slate-900">
-            {collapsed ? "D" : "DISRUPT"}
-          </span>
+        <div className={`h-16 border-b border-slate-100 flex items-center ${collapsed ? "justify-center px-2" : "px-5"}`}>
+          {collapsed ? (
+            <span className="font-extrabold text-sm tracking-tight text-slate-900">
+              DxS
+            </span>
+          ) : (
+            <span className="font-extrabold text-sm tracking-tight text-slate-900">
+              DISRUPT x SBER500
+            </span>
+          )}
         </div>
 
         {/* Меню разделов: только Dashboard и Telegram Bot */}
@@ -240,5 +360,6 @@ export function AppNav({
         </button>
       </div>
     </aside>
+    </>
   );
 }

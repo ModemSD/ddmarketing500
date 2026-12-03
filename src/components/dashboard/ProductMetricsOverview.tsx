@@ -357,7 +357,7 @@ export function ProductMetricsOverview({
             Сводка по выгруженным API стартапов за выбранный период
           </p>
         </div>
-        <div className="flex items-center gap-2 text-xs">
+        <div className="flex flex-col items-start gap-2 text-xs sm:flex-row sm:items-center">
           {onExportHtml && (
             <button
               type="button"
@@ -368,19 +368,21 @@ export function ProductMetricsOverview({
               Скачать HTML
             </button>
           )}
-          <input
-            type="date"
-            value={dateFrom}
-            onChange={(e) => setDateFrom(e.target.value)}
-            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
-          />
-          <span className="text-slate-400">—</span>
-          <input
-            type="date"
-            value={dateTo}
-            onChange={(e) => setDateTo(e.target.value)}
-            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
-          />
+          <div className="flex items-center gap-2">
+            <input
+              type="date"
+              value={dateFrom}
+              onChange={(e) => setDateFrom(e.target.value)}
+              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
+            />
+            <span className="text-slate-400">—</span>
+            <input
+              type="date"
+              value={dateTo}
+              onChange={(e) => setDateTo(e.target.value)}
+              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
+            />
+          </div>
         </div>
       </div>
 

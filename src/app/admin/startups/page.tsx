@@ -298,7 +298,7 @@ export default function AdminStartupsPage() {
     });
 
   return (
-    <div className="flex min-h-screen bg-slate-50 text-slate-900">
+    <div className="flex flex-col md:flex-row min-h-screen bg-slate-50 text-slate-900">
       <AppNav
         activeSection="dashboard"
         onSelectSection={(section) =>
@@ -320,7 +320,7 @@ export default function AdminStartupsPage() {
             </p>
           </div>
           {userRole === 'admin' && (
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex w-full items-center gap-2 sm:w-auto sm:gap-3">
             <button
               type="button"
               onClick={() => {
@@ -329,17 +329,17 @@ export default function AdminStartupsPage() {
                 setIsSettingsOpen(true);
               }}
               title="Настройки траншей и курса EUR"
-              className="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white p-2 text-slate-700 shadow-sm hover:bg-slate-50"
+              className="inline-flex shrink-0 items-center justify-center rounded-lg border border-slate-300 bg-white p-2 text-slate-700 shadow-sm hover:bg-slate-50"
             >
               <Settings className="h-4 w-4" />
             </button>
             <button
               onClick={handleCheckAll}
               disabled={checkingAll}
-              className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50 disabled:opacity-50"
+              className="inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 shadow-sm hover:bg-slate-50 disabled:opacity-50 sm:flex-initial sm:px-4 sm:text-sm"
             >
-              <Activity className={`h-4 w-4 ${checkingAll ? 'animate-spin' : ''}`} />
-              {checkingAll ? 'Проверяем...' : 'Проверить все API'}
+              <Activity className={`h-3.5 w-3.5 sm:h-4 sm:w-4 ${checkingAll ? 'animate-spin' : ''}`} />
+              {checkingAll ? 'Проверяем...' : 'Проверить API'}
             </button>
             <button
               onClick={openCreateModal}

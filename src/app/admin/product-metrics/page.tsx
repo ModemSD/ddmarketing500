@@ -224,7 +224,7 @@ export default function ProductMetricsPage() {
   );
 
   return (
-    <div className="flex min-h-screen bg-slate-50 text-slate-900">
+    <div className="flex flex-col md:flex-row min-h-screen bg-slate-50 text-slate-900">
       <AppNav
         activeSection="dashboard"
         onSelectSection={(section) =>
@@ -245,19 +245,19 @@ export default function ProductMetricsPage() {
                 Выгрузка данных из API стартапов за период и проверка полноты по дням
               </p>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 onClick={handleExportCsv}
-                className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50"
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-sm hover:bg-slate-50 sm:px-4 sm:py-2 sm:text-sm"
               >
-                <Download className="h-4 w-4" />
+                <Download className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                 Скачать CSV
               </button>
               {userRole === 'admin' && (
                 <button
                   onClick={handleSync}
                   disabled={syncing}
-                  className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-slate-800 disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white shadow-sm hover:bg-slate-800 disabled:opacity-50 sm:px-4 sm:py-2 sm:text-sm"
                 >
                   {syncing ? (
                     <RefreshCw className="h-4 w-4 animate-spin" />

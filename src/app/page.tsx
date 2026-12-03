@@ -1799,7 +1799,7 @@ export default function AdminDashboard() {
     }
 
     return (
-        <div className="min-h-screen bg-[#F8F9FC] text-slate-900 flex">
+        <div className="min-h-screen bg-[#F8F9FC] text-slate-900 flex flex-col md:flex-row">
             {/* Левая боковая панель */}
             <AppNav
                 activeSection={sidebarTab}

@@ -179,7 +179,7 @@ export default function MarketingPage() {
     .sort((a, b) => (sortDir === 'desc' ? b[sortBy] - a[sortBy] : a[sortBy] - b[sortBy]));
 
   return (
-    <div className="flex min-h-screen bg-slate-50 text-slate-900">
+    <div className="flex flex-col md:flex-row min-h-screen bg-slate-50 text-slate-900">
       <AppNav
         activeSection="dashboard"
         onSelectSection={(section) =>
@@ -207,7 +207,7 @@ export default function MarketingPage() {
                   setVkRows([]);
                   setVkModalOpen(true);
                 }}
-                className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 shadow-sm hover:bg-slate-50 sm:w-auto sm:px-4 sm:text-sm"
               >
                 <Upload className="h-4 w-4" />
                 Загрузить VK Ads (CSV)
@@ -239,7 +239,7 @@ export default function MarketingPage() {
                   }
                 }}
                 disabled={syncingVk}
-                className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50 disabled:opacity-50"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 shadow-sm hover:bg-slate-50 disabled:opacity-50 sm:w-auto sm:px-4 sm:text-sm"
               >
                 {syncingVk ? (
                   <RefreshCw className="h-4 w-4 animate-spin" />
@@ -251,7 +251,7 @@ export default function MarketingPage() {
               <button
                 onClick={handleAdstatSync}
                 disabled={syncingTg}
-                className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50 disabled:opacity-50"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 shadow-sm hover:bg-slate-50 disabled:opacity-50 sm:w-auto sm:px-4 sm:text-sm"
               >
                 {syncingTg ? (
                   <RefreshCw className="h-4 w-4 animate-spin" />
@@ -263,7 +263,7 @@ export default function MarketingPage() {
               <button
                 onClick={handleYandexSync}
                 disabled={syncing}
-                className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-slate-800 disabled:opacity-50"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-slate-900 px-3 py-2 text-xs font-medium text-white shadow-sm hover:bg-slate-800 disabled:opacity-50 sm:w-auto sm:px-4 sm:text-sm"
               >
                 {syncing ? (
                   <RefreshCw className="h-4 w-4 animate-spin" />
