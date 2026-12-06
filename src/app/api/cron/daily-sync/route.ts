@@ -23,15 +23,15 @@ export async function GET(req: NextRequest) {
   const yesterday = getYesterdayMsk();
   const origin = req.nextUrl.origin;
 
-  const makePostReq = (path: string) =>
+  const makePostReq = (path: string, payload: Record<string, unknown> = { date_from: yesterday, date_to: yesterday }) =>
     new NextRequest(`${origin}${path}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ date_from: yesterday, date_to: yesterday }),
+      body: JSON.stringify(payload),
     });
 
   const [product, yandex, vk, tg] = await Promise.allSettled([
-    syncProduct(makePostReq('/api/admin/product-metrics')).then((r) => r.json()),
+    syncProduct(makePostReq('/api/admin/product-metrics', {})).then((r) => r.json()),
     syncYandex(makePostReq('/api/admin/yandex-sync')).then((r) => r.json()),
     syncVk(makePostReq('/api/admin/vk-sync')).then((r) => r.json()),
     syncTg(makePostReq('/api/admin/adstat-sync')).then((r) => r.json()),
