@@ -1436,6 +1436,13 @@ export function MarketingProductOverview({
                                   • <span className="text-white">{ch.channel}</span>
                                   {ch.budget_rub ? ` — ${ch.budget_rub.toLocaleString('ru-RU')} ₽` : ''}
                                   {ch.period ? ` (${ch.period})` : ''}
+                                  {(ch.result || ch.will_continue) && (
+                                    <div className="pl-2.5 text-[10px] text-slate-400">
+                                      {ch.result && <span>Результат: {ch.result}</span>}
+                                      {ch.result && ch.will_continue && <span> · </span>}
+                                      {ch.will_continue && <span>Продолжат: {ch.will_continue}</span>}
+                                    </div>
+                                  )}
                                 </div>
                               ))}
                             </div>
