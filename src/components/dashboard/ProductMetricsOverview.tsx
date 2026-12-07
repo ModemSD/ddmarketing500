@@ -368,7 +368,7 @@ export function ProductMetricsOverview({
               Скачать HTML
             </button>
           )}
-          <div className="flex items-center gap-2">
+          <div className="relative flex items-center gap-2">
             <input
               type="date"
               value={dateFrom}
@@ -382,6 +382,11 @@ export function ProductMetricsOverview({
               onChange={(e) => setDateTo(e.target.value)}
               className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
             />
+            {dateFrom && dateTo && (
+              <span className="absolute -bottom-5 right-0 whitespace-nowrap text-[11px] text-slate-500">
+                Выбрано дней: {Math.max(1, Math.round((new Date(dateTo).getTime() - new Date(dateFrom).getTime()) / 86400000) + 1)}
+              </span>
+            )}
           </div>
         </div>
       </div>

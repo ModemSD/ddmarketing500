@@ -287,12 +287,19 @@ export default function ProductMetricsPage() {
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-slate-600">Дата по</label>
-              <input
-                type="date"
-                value={dateTo}
-                onChange={(e) => setDateTo(e.target.value)}
-                className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
-              />
+              <div className="flex items-center gap-2">
+                <input
+                  type="date"
+                  value={dateTo}
+                  onChange={(e) => setDateTo(e.target.value)}
+                  className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+                />
+                {dateFrom && dateTo && (
+                  <span className="text-xs text-slate-500">
+                    ({Math.max(1, Math.round((new Date(dateTo).getTime() - new Date(dateFrom).getTime()) / 86400000) + 1)} дн.)
+                  </span>
+                )}
+              </div>
             </div>
             <div className="min-w-[280px] flex-1">
               <label className="mb-1 block text-xs font-medium text-slate-600">
