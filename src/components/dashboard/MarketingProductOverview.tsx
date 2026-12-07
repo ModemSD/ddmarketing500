@@ -1697,6 +1697,13 @@ export function MarketingProductOverview({
                         : '—'}
                     </td>
                   )}
+                  {isVis('avg_daily_depth') && (
+                    <td className="py-2.5 text-right">
+                      {sortedUnit.length > 0
+                        ? (sortedUnit.reduce((a, r) => a + r.avgDailyDepth, 0) / sortedUnit.length).toFixed(1)
+                        : '—'}
+                    </td>
+                  )}
                   {isVis('cost_dau') && (
                     <td className="py-2.5 text-right">
                       {sortedUnit.reduce((a, r) => a + r.sumDau, 0) > 0
