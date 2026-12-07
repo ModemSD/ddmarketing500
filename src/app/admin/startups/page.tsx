@@ -29,6 +29,14 @@ interface AdAccount {
   account_name?: string;
 }
 
+interface OwnMarketingChannel {
+  channel: string;
+  period: string;
+  budget_rub: number;
+  result: string;
+  will_continue: string;
+}
+
 interface Startup {
   id: string;
   name: string;
@@ -42,6 +50,8 @@ interface Startup {
   is_active: boolean;
   solution_urls?: string[];
   approved_tranches?: number;
+  own_marketing_spend_rub?: number;
+  own_marketing_channels?: OwnMarketingChannel[];
   ad_accounts: AdAccount[];
 }
 
@@ -76,6 +86,7 @@ export default function AdminStartupsPage() {
   const [formStartDate, setFormStartDate] = useState('');
   const [formSolutionUrls, setFormSolutionUrls] = useState<string[]>([]);
   const [formApprovedTranches, setFormApprovedTranches] = useState<number>(0);
+  const [formOwnMarketingChannels, setFormOwnMarketingChannels] = useState<OwnMarketingChannel[]>([]);
   const [trancheAmountRub, setTrancheAmountRub] = useState<number>(300000);
   const [trancheAmtInput, setTrancheAmtInput] = useState('300000');
   const [eurRateRub, setEurRateRub] = useState<number>(100);
@@ -194,6 +205,7 @@ export default function AdminStartupsPage() {
     setFormStartDate('');
     setFormSolutionUrls([]);
     setFormApprovedTranches(0);
+    setFormOwnMarketingChannels([]);
     setFormAccounts([]);
     setIsModalOpen(true);
   };
@@ -207,6 +219,7 @@ export default function AdminStartupsPage() {
     setFormStartDate(s.marketing_start_date || '');
     setFormSolutionUrls(s.solution_urls || []);
     setFormApprovedTranches(s.approved_tranches || 0);
+    setFormOwnMarketingChannels(Array.isArray(s.own_marketing_channels) ? s.own_marketing_channels : []);
     setFormAccounts(s.ad_accounts || []);
     setIsModalOpen(true);
   };
@@ -227,6 +240,7 @@ export default function AdminStartupsPage() {
           marketing_start_date: formStartDate || null,
           solution_urls: formSolutionUrls.map((u) => u.trim()).filter(Boolean),
           approved_tranches: formApprovedTranches,
+          own_marketing_channels: formOwnMarketingChannels,
           ad_accounts: formAccounts,
         }),
       });
@@ -459,6 +473,25 @@ export default function AdminStartupsPage() {
                           </span>
                         </div>
                       )}
+                      <div className="mt-1">
+                        {(s.own_marketing_channels?.length || 0) > 0 || (s.own_marketing_spend_rub || 0) > 0 ? (
+                          <span
+                            title={(s.own_marketing_channels || [])
+                              .map(
+                                (ch) =>
+                                  `• ${ch.channel}${ch.budget_rub ? ` (${ch.budget_rub.toLocaleString('ru-RU')} ₽)` : ''}${ch.period ? ` — ${ch.period}` : ''}`
+                              )
+                              .join('\n')}
+                            className="inline-flex items-center rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-800"
+                          >
+                            Свои каналы: {s.own_marketing_channels?.length || 0} · {(s.own_marketing_spend_rub || 0).toLocaleString('ru-RU')} ₽
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">
+                            Свои каналы: нет
+                          </span>
+                        )}
+                      </div>
                     </td>
                     <td className="px-4 py-3">
                       {s.api_url ? (
@@ -708,6 +741,117 @@ export default function AdminStartupsPage() {
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <div className="mb-1.5 flex items-center justify-between">
+                  <label className="text-xs font-medium text-slate-700">
+                    Собственный маркетинг основателей{' '}
+                    {formOwnMarketingChannels.length > 0 && (
+                      <span className="ml-1 font-normal text-slate-500">
+                        (итого:{' '}
+                        {formOwnMarketingChannels
+                          .reduce((s, c) => s + (Number(c.budget_rub) || 0), 0)
+                          .toLocaleString('ru-RU')}{' '}
+                        ₽)
+                      </span>
+                    )}
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setFormOwnMarketingChannels((prev) => [
+                        ...prev,
+                        { channel: '', period: '', budget_rub: 0, result: '', will_continue: '' },
+                      ])
+                    }
+                    className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-xs font-medium text-indigo-600 hover:bg-indigo-50"
+                  >
+                    <Plus className="h-3 w-3" /> Добавить канал
+                  </button>
+                </div>
+                {formOwnMarketingChannels.length === 0 ? (
+                  <div className="text-xs text-slate-400">Каналы собственного маркетинга не добавлены</div>
+                ) : (
+                  <div className="space-y-2">
+                    {formOwnMarketingChannels.map((ch, idx) => (
+                      <div key={idx} className="rounded-lg border border-slate-200 bg-slate-50 p-2.5 space-y-2">
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="text"
+                            value={ch.channel}
+                            onChange={(e) =>
+                              setFormOwnMarketingChannels((prev) =>
+                                prev.map((item, i) => (i === idx ? { ...item, channel: e.target.value } : item))
+                              )
+                            }
+                            placeholder="Канал (напр. Telegram Ads / блогеры)"
+                            className="flex-1 rounded border border-slate-300 bg-white px-2.5 py-1 text-xs"
+                          />
+                          <input
+                            type="number"
+                            min={0}
+                            value={ch.budget_rub}
+                            onChange={(e) =>
+                              setFormOwnMarketingChannels((prev) =>
+                                prev.map((item, i) =>
+                                  i === idx ? { ...item, budget_rub: Math.max(0, Number(e.target.value) || 0) } : item
+                                )
+                              )
+                            }
+                            placeholder="Бюджет ₽"
+                            className="w-28 rounded border border-slate-300 bg-white px-2.5 py-1 text-xs"
+                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setFormOwnMarketingChannels((prev) => prev.filter((_, i) => i !== idx))
+                            }
+                            title="Удалить канал"
+                            className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                        <div className="grid grid-cols-3 gap-2">
+                          <input
+                            type="text"
+                            value={ch.period}
+                            onChange={(e) =>
+                              setFormOwnMarketingChannels((prev) =>
+                                prev.map((item, i) => (i === idx ? { ...item, period: e.target.value } : item))
+                              )
+                            }
+                            placeholder="Период"
+                            className="rounded border border-slate-300 bg-white px-2.5 py-1 text-xs"
+                          />
+                          <input
+                            type="text"
+                            value={ch.result}
+                            onChange={(e) =>
+                              setFormOwnMarketingChannels((prev) =>
+                                prev.map((item, i) => (i === idx ? { ...item, result: e.target.value } : item))
+                              )
+                            }
+                            placeholder="Результат"
+                            className="rounded border border-slate-300 bg-white px-2.5 py-1 text-xs"
+                          />
+                          <input
+                            type="text"
+                            value={ch.will_continue}
+                            onChange={(e) =>
+                              setFormOwnMarketingChannels((prev) =>
+                                prev.map((item, i) => (i === idx ? { ...item, will_continue: e.target.value } : item))
+                              )
+                            }
+                            placeholder="Продолжат?"
+                            className="rounded border border-slate-300 bg-white px-2.5 py-1 text-xs"
+                          />
+                        </div>
                       </div>
                     ))}
                   </div>

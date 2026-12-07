@@ -10,7 +10,11 @@ export async function GET(req: NextRequest) {
 
     const supabase = getSupabaseAdmin();
     const [{ data: startups, error: sErr }, { data: accounts }] = await Promise.all([
-      supabase.from('startups').select('id, name').eq('is_active', true).order('id'),
+      supabase
+        .from('startups')
+        .select('id, name, own_marketing_spend_rub, own_marketing_channels')
+        .eq('is_active', true)
+        .order('id'),
       supabase.from('ad_accounts').select('startup_id, source, account_name'),
     ]);
 

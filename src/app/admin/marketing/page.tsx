@@ -43,7 +43,20 @@ export default function MarketingPage() {
   >('spend');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
 
-  const [startups, setStartups] = useState<{ id: string; name: string }[]>([]);
+  const [startups, setStartups] = useState<
+    {
+      id: string;
+      name: string;
+      own_marketing_spend_rub?: number;
+      own_marketing_channels?: {
+        channel: string;
+        period: string;
+        budget_rub: number;
+        result: string;
+        will_continue: string;
+      }[];
+    }[]
+  >([]);
   const [metrics, setMetrics] = useState<MarketingRow[]>([]);
   const [accounts, setAccounts] = useState<{ startup_id: string; source: string; account_name: string | null }[]>([]);
   const [loading, setLoading] = useState(true);
@@ -52,6 +65,7 @@ export default function MarketingPage() {
   const [syncingVk, setSyncingVk] = useState(false);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [expandedChannels, setExpandedChannels] = useState<Record<string, boolean>>({});
+  const [includeOwnMarketing, setIncludeOwnMarketing] = useState(false);
   const [goalModal, setGoalModal] = useState<{ startupId: string; name: string; goal: string } | null>(null);
   const [vkModalOpen, setVkModalOpen] = useState(false);
   const [vkStartupId, setVkStartupId] = useState('');
@@ -151,7 +165,9 @@ export default function MarketingPage() {
   const aggregated = startups
     .map((s) => {
       const rows = filteredMetrics.filter((m) => m.startup_id === s.id);
-      const spend = rows.reduce((a, r) => a + Number(r.spend || 0), 0);
+      const ownSpend =
+        includeOwnMarketing && sourceFilter === 'all' ? s.own_marketing_spend_rub || 0 : 0;
+      const spend = rows.reduce((a, r) => a + Number(r.spend || 0), 0) + ownSpend;
       const impressions = rows.reduce((a, r) => a + (r.impressions || 0), 0);
       const clicks = rows.reduce((a, r) => a + (r.clicks || 0), 0);
       const conversions = rows.reduce((a, r) => a + (r.conversions || 0), 0);
@@ -319,6 +335,15 @@ export default function MarketingPage() {
               />
               Учитывать органику (AppMetrica)
             </label>
+            <label className="flex cursor-pointer items-center gap-2 pb-1.5 text-sm text-slate-700">
+              <input
+                type="checkbox"
+                checked={includeOwnMarketing}
+                onChange={(e) => setIncludeOwnMarketing(e.target.checked)}
+                className="h-4 w-4 rounded border-slate-300"
+              />
+              Учитывать расход проекта в тотале
+            </label>
           </div>
 
           {banner && (
@@ -395,8 +420,35 @@ export default function MarketingPage() {
                             )}
                           </td>
                           <td className="px-4 py-2.5 font-sans">
-                            <span className="font-semibold text-slate-900">{r.name}</span>
-                            <span className="ml-1.5 font-mono text-slate-400">{r.id}</span>
+                            <div>
+                              <span className="font-semibold text-slate-900">{r.name}</span>
+                              <span className="ml-1.5 font-mono text-slate-400">{r.id}</span>
+                            </div>
+                            {(() => {
+                              const sObj = startups.find((s) => s.id === r.id);
+                              const chCount = sObj?.own_marketing_channels?.length || 0;
+                              const ownSpend = sObj?.own_marketing_spend_rub || 0;
+                              if (chCount > 0 || ownSpend > 0) {
+                                return (
+                                  <span
+                                    title={(sObj?.own_marketing_channels || [])
+                                      .map(
+                                        (ch) =>
+                                          `• ${ch.channel}${ch.budget_rub ? ` (${ch.budget_rub.toLocaleString('ru-RU')} ₽)` : ''}${ch.period ? ` — ${ch.period}` : ''}`
+                                      )
+                                      .join('\n')}
+                                    className="mt-1 inline-flex items-center rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-800"
+                                  >
+                                    Свои каналы: {chCount} · {ownSpend.toLocaleString('ru-RU')} ₽
+                                  </span>
+                                );
+                              }
+                              return (
+                                <span className="mt-1 inline-flex items-center rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">
+                                  Свои каналы: нет
+                                </span>
+                              );
+                            })()}
                           </td>
                           <td className="px-3 py-2.5 font-sans text-[11px] text-slate-600">
                             {(STARTUP_TAXONOMY[r.id]?.multiFormats || []).join(', ') || '—'}
@@ -572,6 +624,34 @@ export default function MarketingPage() {
                                       </div>
                                     );
                                   })}
+                                  {(startups.find((s) => s.id === r.id)?.own_marketing_channels || []).map((ch, idx) => (
+                                    <div
+                                      key={`own-${idx}`}
+                                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50/50 px-4 py-2.5 text-xs"
+                                    >
+                                      <div className="flex flex-wrap items-center gap-2">
+                                        <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                                          Свой канал
+                                        </span>
+                                        <span className="font-semibold text-slate-900">{ch.channel}</span>
+                                        {ch.period && (
+                                          <span className="text-slate-500">({ch.period})</span>
+                                        )}
+                                      </div>
+                                      <div className="flex flex-wrap items-center gap-4 text-slate-700">
+                                        <span>
+                                          Расход:{' '}
+                                          <strong className="font-semibold text-slate-900">
+                                            {(ch.budget_rub || 0).toLocaleString('ru-RU')} ₽
+                                          </strong>
+                                        </span>
+                                        {ch.result && <span>Результат: {ch.result}</span>}
+                                        {ch.will_continue && (
+                                          <span className="text-slate-500">Продолжат: {ch.will_continue}</span>
+                                        )}
+                                      </div>
+                                    </div>
+                                  ))}
                                 </div>
                               )}
                             </td>

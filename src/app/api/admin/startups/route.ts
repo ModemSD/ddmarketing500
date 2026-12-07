@@ -82,6 +82,27 @@ export async function POST(req: NextRequest) {
         upsertData.approved_tranches = Math.floor(tr);
       }
     }
+    if (Array.isArray(body.own_marketing_channels)) {
+      const channels = body.own_marketing_channels
+        .map((c: Record<string, unknown>) => ({
+          channel: String(c?.channel || '').trim(),
+          period: String(c?.period || '').trim(),
+          budget_rub: Math.max(0, Math.round(Number(c?.budget_rub) || 0)),
+          result: String(c?.result || '').trim(),
+          will_continue: String(c?.will_continue || '').trim(),
+        }))
+        .filter((c: { channel: string }) => c.channel.length > 0);
+      upsertData.own_marketing_channels = channels;
+      upsertData.own_marketing_spend_rub = channels.reduce(
+        (sum: number, c: { budget_rub: number }) => sum + c.budget_rub,
+        0,
+      );
+    } else if (body.own_marketing_spend_rub !== undefined) {
+      const spend = Number(body.own_marketing_spend_rub);
+      if (Number.isFinite(spend) && spend >= 0) {
+        upsertData.own_marketing_spend_rub = Math.round(spend);
+      }
+    }
 
     if (plainToken) {
       upsertData.api_token_encrypted = encryptToken(plainToken);

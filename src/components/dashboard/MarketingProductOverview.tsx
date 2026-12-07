@@ -68,12 +68,22 @@ export function MarketingProductOverview({
   const [mktRows, setMktRows] = useState<MarketingRow[]>([]);
   const [solutionUrlsMap, setSolutionUrlsMap] = useState<Record<string, string[]>>({});
   const [tranchesMap, setTranchesMap] = useState<Record<string, number>>({});
+  const [ownMarketingMap, setOwnMarketingMap] = useState<
+    Record<
+      string,
+      {
+        spend_rub: number;
+        channels: { channel: string; period: string; budget_rub: number; result: string; will_continue: string }[];
+      }
+    >
+  >({});
   const [trancheAmountRub, setTrancheAmountRub] = useState<number>(300000);
   const [techAuditMap, setTechAuditMap] = useState<
     Record<string, { dau_status: string; dau_comment: string; tool_calls_status: string; tool_calls_comment: string }>
   >({});
   const [openUrlMenuId, setOpenUrlMenuId] = useState<string | null>(null);
   const [spendChannelFilter, setSpendChannelFilter] = useState<'all' | 'yandex_direct' | 'vk_ads' | 'tg_ads'>('all');
+  const [includeOwnMarketing, setIncludeOwnMarketing] = useState(true);
   const [hiddenUnitCols, setHiddenUnitCols] = useState<Record<string, boolean>>({});
   const [isColsMenuOpen, setIsColsMenuOpen] = useState(false);
   const [customUnitCols, setCustomUnitCols] = useState<CustomUnitColumn[]>([]);
@@ -167,6 +177,13 @@ export function MarketingProductOverview({
         setMktRows(mData.metrics || []);
         const urlMap: Record<string, string[]> = {};
         const trMap: Record<string, number> = {};
+        const ownMap: Record<
+          string,
+          {
+            spend_rub: number;
+            channels: { channel: string; period: string; budget_rub: number; result: string; will_continue: string }[];
+          }
+        > = {};
         for (const s of sData?.startups || []) {
           if (Array.isArray(s.solution_urls) && s.solution_urls.length > 0) {
             urlMap[s.id] = s.solution_urls;
@@ -174,9 +191,15 @@ export function MarketingProductOverview({
           if (typeof s.approved_tranches === 'number' && s.approved_tranches > 0) {
             trMap[s.id] = s.approved_tranches;
           }
+          const ownChannels = Array.isArray(s.own_marketing_channels) ? s.own_marketing_channels : [];
+          const ownSpend = Number(s.own_marketing_spend_rub) || 0;
+          if (ownSpend > 0 || ownChannels.length > 0) {
+            ownMap[s.id] = { spend_rub: ownSpend, channels: ownChannels };
+          }
         }
         setSolutionUrlsMap(urlMap);
         setTranchesMap(trMap);
+        setOwnMarketingMap(ownMap);
         if (settingsData?.tranche_amount_rub) {
           setTrancheAmountRub(Number(settingsData.tranche_amount_rub) || 300000);
         }
@@ -212,7 +235,10 @@ export function MarketingProductOverview({
     (a, s) => a + (s.days || []).reduce((dAcc, d) => dAcc + d.new_users, 0),
     0
   );
-  const totalSpend = mktRows.reduce((a, r) => a + Number(r.spend || 0), 0);
+  const totalOwnSpend = includeOwnMarketing
+    ? Object.values(ownMarketingMap).reduce((a, v) => a + (v.spend_rub || 0), 0)
+    : 0;
+  const totalSpend = mktRows.reduce((a, r) => a + Number(r.spend || 0), 0) + totalOwnSpend;
 
   // 2. Срез по каналам
   const channels = ['yandex_direct', 'vk_ads', 'tg_ads'] as const;
@@ -282,7 +308,9 @@ export function MarketingProductOverview({
     };
 
     const mForS = mktRows.filter((r) => r.startup_id === s.id);
-    const spend = mForS.reduce((a, r) => a + Number(r.spend || 0), 0);
+    const programSpend = mForS.reduce((a, r) => a + Number(r.spend || 0), 0);
+    const ownSpend = includeOwnMarketing ? (ownMarketingMap[s.id]?.spend_rub || 0) : 0;
+    const spend = programSpend + ownSpend;
     const installs = mForS.reduce(
       (a, r) => a + (r.installs || 0) + (r.source === 'appmetrica' ? r.sessions || 0 : 0),
       0
@@ -300,6 +328,8 @@ export function MarketingProductOverview({
       id: s.id,
       name: s.name,
       spend,
+      programSpend,
+      ownSpend,
       newUsers,
       totalUsers: sortedDays[0]?.total_users || 0,
       cac: newUsers > 0 ? Math.round(spend / newUsers) : 0,
@@ -440,9 +470,20 @@ export function MarketingProductOverview({
 
       {/* 1. Воронка портфеля */}
       <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-        <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-900">
-          Общая воронка портфеля
-          <InfoTip text="Суммарная воронка по всем 40 проектам за выбранный период: Показы и Клики из рекламных систем → Конверсии/Установки → Реальные новые пользователи (New Users) из продуктовых API. Общий CAC = Весь расход / Все New Users." />
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+            Общая воронка портфеля
+            <InfoTip text="Суммарная воронка по всем 40 проектам за выбранный период: Показы и Клики из рекламных систем → Конверсии/Установки → Реальные новые пользователи (New Users) из продуктовых API. Общий CAC = Весь расход / Все New Users." />
+          </div>
+          <label className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-700 hover:bg-slate-50">
+            <input
+              type="checkbox"
+              checked={includeOwnMarketing}
+              onChange={(e) => setIncludeOwnMarketing(e.target.checked)}
+              className="h-3.5 w-3.5 rounded border-slate-300"
+            />
+            Учитывать расход проекта
+          </label>
         </div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
           <div className="rounded-lg bg-slate-50 p-3">
@@ -610,9 +651,20 @@ export function MarketingProductOverview({
 
       {/* 4. Матрица отбора кандидатов */}
       <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-        <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-900">
-          Кандидаты (низкий CAC + высокая глубина ИИ)
-          <InfoTip text="Проекты с расходом > 10 000 ₽, минимум 100 новыми юзерами и глубиной использования ИИ (Tool Calls / DAU) >= 5, отсортированные по самому дешёвому CAC (Расход / New Users)." />
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+            Кандидаты (низкий CAC + высокая глубина ИИ)
+            <InfoTip text="Проекты с расходом > 10 000 ₽, минимум 100 новыми юзерами и глубиной использования ИИ (Tool Calls / DAU) >= 5, отсортированные по самому дешёвому CAC (Расход / New Users)." />
+          </div>
+          <label className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-700 hover:bg-slate-50">
+            <input
+              type="checkbox"
+              checked={includeOwnMarketing}
+              onChange={(e) => setIncludeOwnMarketing(e.target.checked)}
+              className="h-3.5 w-3.5 rounded border-slate-300"
+            />
+            Учитывать расход проекта
+          </label>
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {candidates.map((c) => (
@@ -869,7 +921,17 @@ export function MarketingProductOverview({
                 Срез по типам стартапов и форм-факторам
                 <InfoTip text="Кликните на любую строку, чтобы раскрыть все проекты внутри этого домена или форм-фактора и сравнить их между собой." />
               </div>
-              <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-0.5 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-700 hover:bg-slate-50">
+                  <input
+                    type="checkbox"
+                    checked={includeOwnMarketing}
+                    onChange={(e) => setIncludeOwnMarketing(e.target.checked)}
+                    className="h-3.5 w-3.5 rounded border-slate-300"
+                  />
+                  Учитывать расход проекта
+                </label>
+                <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-0.5 text-xs">
                 <button
                   type="button"
                   onClick={() => setTaxonomyTab('domain')}
@@ -897,6 +959,7 @@ export function MarketingProductOverview({
                 >
                   По Гипотезам
                 </button>
+              </div>
               </div>
             </div>
             <table className="w-full text-left text-xs">
@@ -1082,6 +1145,15 @@ export function MarketingProductOverview({
             <InfoTip text="CAC = Расход / New Users (стоимость привлечения реального пользователя). Цена 1 DAU = Расход / Сумма DAU. Глубина = Tool Calls / DAU. Кликните по заголовку колонки для сортировки." />
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <label className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 hover:bg-slate-50">
+              <input
+                type="checkbox"
+                checked={includeOwnMarketing}
+                onChange={(e) => setIncludeOwnMarketing(e.target.checked)}
+                className="h-3.5 w-3.5 rounded border-slate-300"
+              />
+              Учитывать расход проекта
+            </label>
             <div className="relative">
               <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400" />
               <input
@@ -1333,6 +1405,44 @@ export function MarketingProductOverview({
                         </div>
                       );
                     })()}
+                    {(r.ownSpend > 0 || (ownMarketingMap[r.id]?.channels?.length || 0) > 0) && (
+                      <div
+                        className="group relative ml-1 inline-flex items-center cursor-help"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <span className="rounded bg-amber-100 px-1 py-0.5 text-[9px] font-semibold text-amber-800">
+                          М
+                        </span>
+                        <div className="pointer-events-none absolute left-0 top-5 z-40 hidden w-80 whitespace-pre-wrap rounded-lg bg-slate-900 p-3 text-[11px] font-normal leading-relaxed text-white shadow-xl group-hover:block">
+                          <div className="mb-1.5 font-semibold text-amber-300">Собственный маркетинг</div>
+                          <div className="mb-2 space-y-0.5 text-slate-200">
+                            <div>
+                              Реклама программы:{' '}
+                              <span className="font-semibold text-white">
+                                {Math.round(r.programSpend).toLocaleString('ru-RU')} ₽
+                              </span>
+                            </div>
+                            <div>
+                              Собственный маркетинг:{' '}
+                              <span className="font-semibold text-amber-300">
+                                {Math.round(ownMarketingMap[r.id]?.spend_rub || 0).toLocaleString('ru-RU')} ₽
+                              </span>
+                            </div>
+                          </div>
+                          {(ownMarketingMap[r.id]?.channels?.length || 0) > 0 && (
+                            <div className="border-t border-slate-700 pt-1.5 space-y-1 text-slate-300">
+                              {(ownMarketingMap[r.id]?.channels || []).map((ch, idx) => (
+                                <div key={idx}>
+                                  • <span className="text-white">{ch.channel}</span>
+                                  {ch.budget_rub ? ` — ${ch.budget_rub.toLocaleString('ru-RU')} ₽` : ''}
+                                  {ch.period ? ` (${ch.period})` : ''}
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </td>
                 {isVis('format') && (
@@ -1341,7 +1451,16 @@ export function MarketingProductOverview({
                   </td>
                 )}
                 {isVis('spend') && (
-                  <td className="py-2 text-right font-semibold">{Math.round(r.spend).toLocaleString('ru-RU')}</td>
+                  <td
+                    title={
+                      r.ownSpend > 0
+                        ? `Реклама программы: ${Math.round(r.programSpend).toLocaleString('ru-RU')} ₽\nСобственный маркетинг: ${Math.round(r.ownSpend).toLocaleString('ru-RU')} ₽`
+                        : undefined
+                    }
+                    className="py-2 text-right font-semibold"
+                  >
+                    {Math.round(r.spend).toLocaleString('ru-RU')}
+                  </td>
                 )}
                 {isVis('new_users') && <td className="py-2 text-right">{r.newUsers.toLocaleString('ru-RU')}</td>}
                 {isVis('total_users') && <td className="py-2 text-right">{r.totalUsers.toLocaleString('ru-RU')}</td>}
