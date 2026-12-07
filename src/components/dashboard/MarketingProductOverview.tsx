@@ -79,7 +79,17 @@ export function MarketingProductOverview({
   >({});
   const [trancheAmountRub, setTrancheAmountRub] = useState<number>(300000);
   const [techAuditMap, setTechAuditMap] = useState<
-    Record<string, { dau_status: string; dau_comment: string; tool_calls_status: string; tool_calls_comment: string }>
+    Record<
+      string,
+      {
+        dau_status: string;
+        dau_comment: string;
+        tool_calls_status: string;
+        tool_calls_comment: string;
+        new_users_status: string;
+        new_users_comment: string;
+      }
+    >
   >({});
   const [openUrlMenuId, setOpenUrlMenuId] = useState<string | null>(null);
   const [spendChannelFilter, setSpendChannelFilter] = useState<'all' | 'yandex_direct' | 'vk_ads' | 'tg_ads'>('all');
@@ -150,6 +160,9 @@ export function MarketingProductOverview({
   const [taxonomyTab, setTaxonomyTab] = useState<'domain' | 'format' | 'hypothesis'>('domain');
   const [expandedTax, setExpandedTax] = useState<Record<string, boolean>>({});
   const [detailStartup, setDetailStartup] = useState<{ id: string; name: string } | null>(null);
+  const [techAuditModal, setTechAuditModal] = useState<{ id: string; name: string } | null>(null);
+  const [taHover, setTaHover] = useState<{ x: number; y: number; dau: string; tc: string; nu: string } | null>(null);
+  const [ownMktHover, setOwnMktHover] = useState<{ x: number; y: number; id: string; programSpend: number } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -203,13 +216,25 @@ export function MarketingProductOverview({
         if (settingsData?.tranche_amount_rub) {
           setTrancheAmountRub(Number(settingsData.tranche_amount_rub) || 300000);
         }
-        const taMap: Record<string, { dau_status: string; dau_comment: string; tool_calls_status: string; tool_calls_comment: string }> = {};
+        const taMap: Record<
+          string,
+          {
+            dau_status: string;
+            dau_comment: string;
+            tool_calls_status: string;
+            tool_calls_comment: string;
+            new_users_status: string;
+            new_users_comment: string;
+          }
+        > = {};
         for (const row of taData?.rows || []) {
           taMap[row.startup_id] = {
             dau_status: row.dau_status || '',
             dau_comment: row.dau_comment || '',
             tool_calls_status: row.tool_calls_status || '',
             tool_calls_comment: row.tool_calls_comment || '',
+            new_users_status: row.new_users_status || '',
+            new_users_comment: row.new_users_comment || '',
           };
         }
         setTechAuditMap(taMap);
@@ -1381,74 +1406,44 @@ export function MarketingProductOverview({
                         return 'Не проверено';
                       };
                       return (
-                        <div
-                          className="group relative ml-1 inline-flex items-center gap-1 cursor-help"
-                          onClick={(e) => e.stopPropagation()}
+                        <button
+                          type="button"
+                          className="ml-1 inline-flex items-center gap-1 rounded px-1 py-0.5 hover:bg-slate-100"
+                          onMouseEnter={(e) => {
+                            const rect = e.currentTarget.getBoundingClientRect();
+                            setTaHover({
+                              x: rect.left,
+                              y: rect.top,
+                              dau: ta?.dau_status || '',
+                              tc: ta?.tool_calls_status || '',
+                              nu: ta?.new_users_status || '',
+                            });
+                          }}
+                          onMouseLeave={() => setTaHover(null)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setTaHover(null);
+                            setTechAuditModal({ id: r.id, name: r.name });
+                          }}
                         >
                           <span className={`h-2 w-2 rounded-full ${dotColor(ta?.dau_status)}`} />
                           <span className={`h-2 w-2 rounded-full ${dotColor(ta?.tool_calls_status)}`} />
-                          <div className="pointer-events-none absolute left-0 top-5 z-40 hidden w-80 whitespace-pre-wrap rounded-lg bg-slate-900 p-3 text-[11px] font-normal leading-relaxed text-white shadow-xl group-hover:block">
-                            <div className="mb-1.5 font-semibold text-indigo-300">Тех аудит</div>
-                            <div className="mb-2">
-                              <span className="font-semibold">DAU:</span> {statusLabel(ta?.dau_status)}
-                              {ta?.dau_comment && (
-                                <div className="mt-0.5 text-slate-300">{ta.dau_comment}</div>
-                              )}
-                            </div>
-                            <div>
-                              <span className="font-semibold">Tool Calls:</span> {statusLabel(ta?.tool_calls_status)}
-                              {ta?.tool_calls_comment && (
-                                <div className="mt-0.5 text-slate-300">{ta.tool_calls_comment}</div>
-                              )}
-                            </div>
-                          </div>
-                        </div>
+                          <span className={`h-2 w-2 rounded-full ${dotColor(ta?.new_users_status)}`} />
+                        </button>
                       );
                     })()}
                     {(r.ownSpend > 0 || (ownMarketingMap[r.id]?.channels?.length || 0) > 0) && (
-                      <div
-                        className="group relative ml-1 inline-flex items-center cursor-help"
+                      <span
+                        className="ml-1 inline-flex cursor-help items-center rounded bg-amber-100 px-1 py-0.5 text-[9px] font-semibold text-amber-800"
+                        onMouseEnter={(e) => {
+                          const rect = e.currentTarget.getBoundingClientRect();
+                          setOwnMktHover({ x: rect.left, y: rect.top, id: r.id, programSpend: r.programSpend });
+                        }}
+                        onMouseLeave={() => setOwnMktHover(null)}
                         onClick={(e) => e.stopPropagation()}
                       >
-                        <span className="rounded bg-amber-100 px-1 py-0.5 text-[9px] font-semibold text-amber-800">
-                          М
-                        </span>
-                        <div className="pointer-events-none absolute left-0 top-5 z-40 hidden w-80 whitespace-pre-wrap rounded-lg bg-slate-900 p-3 text-[11px] font-normal leading-relaxed text-white shadow-xl group-hover:block">
-                          <div className="mb-1.5 font-semibold text-amber-300">Собственный маркетинг</div>
-                          <div className="mb-2 space-y-0.5 text-slate-200">
-                            <div>
-                              Реклама программы:{' '}
-                              <span className="font-semibold text-white">
-                                {Math.round(r.programSpend).toLocaleString('ru-RU')} ₽
-                              </span>
-                            </div>
-                            <div>
-                              Собственный маркетинг:{' '}
-                              <span className="font-semibold text-amber-300">
-                                {Math.round(ownMarketingMap[r.id]?.spend_rub || 0).toLocaleString('ru-RU')} ₽
-                              </span>
-                            </div>
-                          </div>
-                          {(ownMarketingMap[r.id]?.channels?.length || 0) > 0 && (
-                            <div className="border-t border-slate-700 pt-1.5 space-y-1 text-slate-300">
-                              {(ownMarketingMap[r.id]?.channels || []).map((ch, idx) => (
-                                <div key={idx}>
-                                  • <span className="text-white">{ch.channel}</span>
-                                  {ch.budget_rub ? ` — ${ch.budget_rub.toLocaleString('ru-RU')} ₽` : ''}
-                                  {ch.period ? ` (${ch.period})` : ''}
-                                  {(ch.result || ch.will_continue) && (
-                                    <div className="pl-2.5 text-[10px] text-slate-400">
-                                      {ch.result && <span>Результат: {ch.result}</span>}
-                                      {ch.result && ch.will_continue && <span> · </span>}
-                                      {ch.will_continue && <span>Продолжат: {ch.will_continue}</span>}
-                                    </div>
-                                  )}
-                                </div>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      </div>
+                        М
+                      </span>
                     )}
                   </div>
                 </td>
@@ -1675,6 +1670,136 @@ export function MarketingProductOverview({
           </div>
         </div>
       )}
+
+      {ownMktHover && (() => {
+        const om = ownMarketingMap[ownMktHover.id];
+        return (
+          <div
+            style={{ left: ownMktHover.x, top: ownMktHover.y - 8, transform: 'translateY(-100%)' }}
+            className="pointer-events-none fixed z-[9999] w-80 whitespace-pre-wrap rounded-lg bg-slate-900 p-3 text-left text-[11px] font-normal leading-relaxed text-white shadow-xl"
+          >
+            <div className="mb-1.5 font-semibold text-amber-300">Собственный маркетинг</div>
+            <div className="mb-2 space-y-0.5 text-slate-200">
+              <div>
+                Реклама программы:{' '}
+                <span className="font-semibold text-white">
+                  {Math.round(ownMktHover.programSpend).toLocaleString('ru-RU')} ₽
+                </span>
+              </div>
+              <div>
+                Собственный маркетинг:{' '}
+                <span className="font-semibold text-amber-300">
+                  {Math.round(om?.spend_rub || 0).toLocaleString('ru-RU')} ₽
+                </span>
+              </div>
+            </div>
+            {(om?.channels?.length || 0) > 0 && (
+              <div className="border-t border-slate-700 pt-1.5 space-y-1 text-slate-300">
+                {(om?.channels || []).map((ch, idx) => (
+                  <div key={idx}>
+                    • <span className="text-white">{ch.channel}</span>
+                    {ch.budget_rub ? ` — ${ch.budget_rub.toLocaleString('ru-RU')} ₽` : ''}
+                    {ch.period ? ` (${ch.period})` : ''}
+                    {(ch.result || ch.will_continue) && (
+                      <div className="pl-2.5 text-[10px] text-slate-400">
+                        {ch.result && <span>Результат: {ch.result}</span>}
+                        {ch.result && ch.will_continue && <span> · </span>}
+                        {ch.will_continue && <span>Продолжат: {ch.will_continue}</span>}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })()}
+
+      {taHover && (() => {
+        const lbl = (st: string) =>
+          st === 'compliant' ? 'Соответствует' : st === 'partial' ? 'Частично соответствует' : st === 'non_compliant' ? 'Не соответствует' : 'Не проверено';
+        return (
+          <div
+            style={{ left: taHover.x, top: taHover.y - 8, transform: 'translateY(-100%)' }}
+            className="pointer-events-none fixed z-[9999] w-64 rounded-lg bg-slate-900 p-2.5 text-left text-[11px] font-normal leading-snug text-white shadow-xl"
+          >
+            <div className="mb-1 font-semibold text-indigo-300">Тех аудит</div>
+            <div className="space-y-0.5 text-slate-200">
+              <div><span className="font-semibold text-white">DAU:</span> {lbl(taHover.dau)}</div>
+              <div><span className="font-semibold text-white">Tool Calls:</span> {lbl(taHover.tc)}</div>
+              <div><span className="font-semibold text-white">New Users:</span> {lbl(taHover.nu)}</div>
+            </div>
+            <div className="mt-1.5 border-t border-slate-700 pt-1 text-[10px] text-slate-400">
+              Нажмите на точки, чтобы открыть подробности
+            </div>
+          </div>
+        );
+      })()}
+
+      {techAuditModal && (() => {
+        const ta = techAuditMap[techAuditModal.id];
+        const statusBadge = (st?: string) => {
+          if (st === 'compliant') return <span className="rounded bg-emerald-100 px-2 py-0.5 text-[11px] font-medium text-emerald-800">Соответствует</span>;
+          if (st === 'partial') return <span className="rounded bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800">Частично соответствует</span>;
+          if (st === 'non_compliant') return <span className="rounded bg-rose-100 px-2 py-0.5 text-[11px] font-medium text-rose-800">Не соответствует</span>;
+          return <span className="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">Не проверено</span>;
+        };
+        return (
+          <div
+            onClick={() => setTechAuditModal(null)}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-xl bg-white p-6 shadow-2xl"
+            >
+              <div className="mb-4 flex items-center justify-between border-b border-slate-200 pb-3">
+                <div>
+                  <h3 className="text-base font-bold text-slate-900">
+                    Тех аудит: {techAuditModal.name} ({techAuditModal.id})
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setTechAuditModal(null)}
+                  className="rounded-lg border border-slate-200 px-3 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                >
+                  Закрыть
+                </button>
+              </div>
+              <div className="space-y-4 text-xs">
+                <div className="rounded-lg border border-slate-200 p-3">
+                  <div className="mb-1.5 flex items-center justify-between">
+                    <span className="font-semibold text-slate-900">DAU</span>
+                    {statusBadge(ta?.dau_status)}
+                  </div>
+                  <div className="whitespace-pre-wrap leading-relaxed text-slate-700">
+                    {ta?.dau_comment || 'Нет комментария'}
+                  </div>
+                </div>
+                <div className="rounded-lg border border-slate-200 p-3">
+                  <div className="mb-1.5 flex items-center justify-between">
+                    <span className="font-semibold text-slate-900">Tool Calls</span>
+                    {statusBadge(ta?.tool_calls_status)}
+                  </div>
+                  <div className="whitespace-pre-wrap leading-relaxed text-slate-700">
+                    {ta?.tool_calls_comment || 'Нет комментария'}
+                  </div>
+                </div>
+                <div className="rounded-lg border border-slate-200 p-3">
+                  <div className="mb-1.5 flex items-center justify-between">
+                    <span className="font-semibold text-slate-900">New Users</span>
+                    {statusBadge(ta?.new_users_status)}
+                  </div>
+                  <div className="whitespace-pre-wrap leading-relaxed text-slate-700">
+                    {ta?.new_users_comment || 'Нет комментария'}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {detailStartup && (() => {
         const pObj = prodStartups.find((s) => s.id === detailStartup.id);

@@ -16,6 +16,8 @@ interface TechAuditRow {
   dau_comment: string;
   tool_calls_status: AuditStatus;
   tool_calls_comment: string;
+  new_users_status: AuditStatus;
+  new_users_comment: string;
   updated_at: string | null;
 }
 
@@ -27,17 +29,17 @@ const STATUS_OPTIONS: { value: AuditStatus; label: string }[] = [
 ];
 
 const STATUS_STYLES: Record<AuditStatus, string> = {
-  '': 'bg-slate-100 text-slate-500 border-slate-200',
-  compliant: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  partial: 'bg-amber-50 text-amber-800 border-amber-200',
-  non_compliant: 'bg-rose-50 text-rose-700 border-rose-200',
+  '': 'bg-slate-50 text-slate-400 border-slate-200',
+  compliant: 'bg-white text-emerald-700 border-slate-300',
+  partial: 'bg-white text-amber-700 border-slate-300',
+  non_compliant: 'bg-white text-rose-700 border-slate-300',
 };
 
 const ROW_BG: Record<AuditStatus, string> = {
   '': '',
-  compliant: 'bg-emerald-50/20',
-  partial: 'bg-amber-50/30',
-  non_compliant: 'bg-rose-50/30',
+  compliant: '',
+  partial: '',
+  non_compliant: '',
 };
 
 export default function TechAuditPage() {
@@ -51,6 +53,8 @@ export default function TechAuditPage() {
   const [search, setSearch] = useState('');
   const [savingId, setSavingId] = useState<string | null>(null);
   const [savedId, setSavedId] = useState<string | null>(null);
+  const [sortCol, setSortCol] = useState<'dau_status' | 'tool_calls_status' | 'new_users_status' | null>(null);
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const loadData = async () => {
@@ -90,6 +94,8 @@ export default function TechAuditPage() {
           dau_comment: updated.dau_comment,
           tool_calls_status: updated.tool_calls_status,
           tool_calls_comment: updated.tool_calls_comment,
+          new_users_status: updated.new_users_status,
+          new_users_comment: updated.new_users_comment,
         }),
       });
       const data = await res.json();
@@ -106,11 +112,33 @@ export default function TechAuditPage() {
     }
   };
 
-  const filtered = rows.filter(
-    (r) =>
-      r.name.toLowerCase().includes(search.toLowerCase()) ||
-      r.startup_id.toLowerCase().includes(search.toLowerCase())
-  );
+  const handleSort = (col: 'dau_status' | 'tool_calls_status' | 'new_users_status') => {
+    if (sortCol === col) {
+      setSortDir((d) => (d === 'desc' ? 'asc' : 'desc'));
+    } else {
+      setSortCol(col);
+      setSortDir('desc');
+    }
+  };
+
+  const statusRank: Record<AuditStatus, number> = {
+    non_compliant: 3,
+    partial: 2,
+    compliant: 1,
+    '': 0,
+  };
+
+  const filtered = rows
+    .filter(
+      (r) =>
+        r.name.toLowerCase().includes(search.toLowerCase()) ||
+        r.startup_id.toLowerCase().includes(search.toLowerCase())
+    )
+    .sort((a, b) => {
+      if (!sortCol) return 0;
+      const diff = statusRank[a[sortCol]] - statusRank[b[sortCol]];
+      return sortDir === 'desc' ? -diff : diff;
+    });
 
   const totalChecked = rows.filter((r) => r.dau_status !== '' || r.tool_calls_status !== '').length;
   const fullCompliant = rows.filter(
@@ -209,9 +237,15 @@ export default function TechAuditPage() {
                   <tr className="border-b border-slate-200 bg-slate-50/70 text-slate-500">
                     <th className="px-4 py-2.5 w-24">ID</th>
                     <th className="px-4 py-2.5 w-48">Название стартапа</th>
-                    <th className="px-4 py-2.5">
+                    <th
+                      onClick={() => handleSort('dau_status')}
+                      className="cursor-pointer px-4 py-2.5 hover:text-slate-900"
+                    >
                       <div className="inline-flex items-center gap-1.5">
-                        <span>DAU соответствие требованиям</span>
+                        <span>
+                          DAU соответствие требованиям{' '}
+                          {sortCol === 'dau_status' ? (sortDir === 'desc' ? '↓' : '↑') : ''}
+                        </span>
                         <div className="group relative flex items-center">
                           <HelpCircle className="h-3.5 w-3.5 cursor-help text-slate-400 hover:text-indigo-600" />
                           <div className="pointer-events-none absolute left-0 top-5 z-30 hidden w-80 rounded-lg bg-slate-900 p-3 text-[11px] font-normal leading-relaxed text-white shadow-xl group-hover:block">
@@ -220,15 +254,32 @@ export default function TechAuditPage() {
                         </div>
                       </div>
                     </th>
-                    <th className="px-4 py-2.5">
+                    <th
+                      onClick={() => handleSort('tool_calls_status')}
+                      className="cursor-pointer px-4 py-2.5 hover:text-slate-900"
+                    >
                       <div className="inline-flex items-center gap-1.5">
-                        <span>Tool calls соответствие требованиям</span>
+                        <span>
+                          Tool calls соответствие требованиям{' '}
+                          {sortCol === 'tool_calls_status' ? (sortDir === 'desc' ? '↓' : '↑') : ''}
+                        </span>
                         <div className="group relative flex items-center">
                           <HelpCircle className="h-3.5 w-3.5 cursor-help text-slate-400 hover:text-indigo-600" />
                           <div className="pointer-events-none absolute right-0 top-5 z-30 hidden w-80 rounded-lg bg-slate-900 p-3 text-[11px] font-normal leading-relaxed text-white shadow-xl group-hover:block">
                             Оценку ставят относительно согласованной колонки «Tool calls definition». Частичное соответствие означает подтверждённый риск существенного завышения счётчика или показателя на DAU. Недосчёт, незначительные расхождения и неподтверждённые предположения оценку не снижают. В примечании перечислены засчитываемые лишние обращения и причина риска.
                           </div>
                         </div>
+                      </div>
+                    </th>
+                    <th
+                      onClick={() => handleSort('new_users_status')}
+                      className="cursor-pointer px-4 py-2.5 hover:text-slate-900"
+                    >
+                      <div className="inline-flex items-center gap-1.5">
+                        <span>
+                          New Users соответствие требованиям{' '}
+                          {sortCol === 'new_users_status' ? (sortDir === 'desc' ? '↓' : '↑') : ''}
+                        </span>
                       </div>
                     </th>
                   </tr>
@@ -263,19 +314,22 @@ export default function TechAuditPage() {
                         <td className="px-4 py-3 space-y-1.5">
                           {isAdmin ? (
                             <>
-                              <select
-                                value={r.dau_status}
-                                onChange={(e) =>
-                                  saveRow({ ...r, dau_status: e.target.value as AuditStatus })
-                                }
-                                className={`w-full max-w-[220px] rounded-full border px-3 py-1 text-xs font-medium outline-none cursor-pointer ${STATUS_STYLES[r.dau_status]}`}
-                              >
-                                {STATUS_OPTIONS.map((opt) => (
-                                  <option key={opt.value} value={opt.value}>
-                                    {opt.label}
-                                  </option>
-                                ))}
-                              </select>
+                              <div className="relative w-full max-w-[220px]">
+                                <select
+                                  value={r.dau_status}
+                                  onChange={(e) =>
+                                    saveRow({ ...r, dau_status: e.target.value as AuditStatus })
+                                  }
+                                  className={`w-full appearance-none rounded-full border px-3 py-1 pr-7 text-xs font-medium outline-none cursor-pointer ${STATUS_STYLES[r.dau_status]}`}
+                                >
+                                  {STATUS_OPTIONS.map((opt) => (
+                                    <option key={opt.value} value={opt.value}>
+                                      {opt.label}
+                                    </option>
+                                  ))}
+                                </select>
+                                <svg className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clipRule="evenodd" /></svg>
+                              </div>
                               <div className="group relative flex items-start gap-1.5">
                                 <MessageSquare className="mt-1 h-3 w-3 shrink-0 text-slate-300" />
                                 <textarea
@@ -319,19 +373,22 @@ export default function TechAuditPage() {
                         <td className="px-4 py-3 space-y-1.5">
                           {isAdmin ? (
                             <>
-                              <select
-                                value={r.tool_calls_status}
-                                onChange={(e) =>
-                                  saveRow({ ...r, tool_calls_status: e.target.value as AuditStatus })
-                                }
-                                className={`w-full max-w-[220px] rounded-full border px-3 py-1 text-xs font-medium outline-none cursor-pointer ${STATUS_STYLES[r.tool_calls_status]}`}
-                              >
-                                {STATUS_OPTIONS.map((opt) => (
-                                  <option key={opt.value} value={opt.value}>
-                                    {opt.label}
-                                  </option>
-                                ))}
-                              </select>
+                              <div className="relative w-full max-w-[220px]">
+                                <select
+                                  value={r.tool_calls_status}
+                                  onChange={(e) =>
+                                    saveRow({ ...r, tool_calls_status: e.target.value as AuditStatus })
+                                  }
+                                  className={`w-full appearance-none rounded-full border px-3 py-1 pr-7 text-xs font-medium outline-none cursor-pointer ${STATUS_STYLES[r.tool_calls_status]}`}
+                                >
+                                  {STATUS_OPTIONS.map((opt) => (
+                                    <option key={opt.value} value={opt.value}>
+                                      {opt.label}
+                                    </option>
+                                  ))}
+                                </select>
+                                <svg className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clipRule="evenodd" /></svg>
+                              </div>
                               <div className="group relative flex items-start gap-1.5">
                                 <MessageSquare className="mt-1 h-3 w-3 shrink-0 text-slate-300" />
                                 <textarea
@@ -366,6 +423,58 @@ export default function TechAuditPage() {
                               </span>
                               {r.tool_calls_comment && (
                                 <div className="text-[11px] text-slate-500">{r.tool_calls_comment}</div>
+                              )}
+                            </>
+                          )}
+                        </td>
+                        <td className="px-4 py-2.5 align-top space-y-1.5">
+                          {isAdmin ? (
+                            <>
+                              <div className="relative w-full max-w-[220px]">
+                                <select
+                                  value={r.new_users_status}
+                                  onChange={(e) =>
+                                    saveRow({ ...r, new_users_status: e.target.value as AuditStatus })
+                                  }
+                                  className={`w-full appearance-none rounded-full border px-3 py-1 pr-7 text-xs font-medium outline-none cursor-pointer ${STATUS_STYLES[r.new_users_status]}`}
+                                >
+                                  {STATUS_OPTIONS.map((opt) => (
+                                    <option key={opt.value} value={opt.value}>
+                                      {opt.label}
+                                    </option>
+                                  ))}
+                                </select>
+                                <svg className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clipRule="evenodd" /></svg>
+                              </div>
+                              <div className="group relative flex items-start gap-1.5">
+                                <MessageSquare className="mt-1 h-3 w-3 shrink-0 text-slate-300" />
+                                <textarea
+                                  rows={2}
+                                  value={r.new_users_comment}
+                                  onChange={(e) =>
+                                    setRows((prev) =>
+                                      prev.map((item) =>
+                                        item.startup_id === r.startup_id
+                                          ? { ...item, new_users_comment: e.target.value }
+                                          : item
+                                      )
+                                    )
+                                  }
+                                  onBlur={() => saveRow(r)}
+                                  placeholder="Комментарий по New Users..."
+                                  className="w-full resize-none rounded border border-transparent bg-transparent px-1.5 py-0.5 text-[11px] leading-snug text-slate-600 placeholder:text-slate-300 hover:border-slate-200 focus:border-indigo-400 focus:bg-white focus:outline-none"
+                                />
+                              </div>
+                            </>
+                          ) : (
+                            <>
+                              <span
+                                className={`inline-flex rounded-full border px-3 py-1 text-xs font-medium ${STATUS_STYLES[r.new_users_status]}`}
+                              >
+                                {STATUS_OPTIONS.find((o) => o.value === r.new_users_status)?.label}
+                              </span>
+                              {r.new_users_comment && (
+                                <div className="text-[11px] text-slate-500">{r.new_users_comment}</div>
                               )}
                             </>
                           )}

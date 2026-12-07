@@ -29,6 +29,8 @@ export async function GET() {
         dau_comment: a?.dau_comment || '',
         tool_calls_status: a?.tool_calls_status || '',
         tool_calls_comment: a?.tool_calls_comment || '',
+        new_users_status: a?.new_users_status || '',
+        new_users_comment: a?.new_users_comment || '',
         updated_at: a?.updated_at || null,
       };
     });
@@ -53,8 +55,10 @@ export async function POST(req: NextRequest) {
     const validStatuses = new Set(['', 'compliant', 'partial', 'non_compliant']);
     const dau_status = validStatuses.has(body.dau_status) ? body.dau_status : '';
     const tool_calls_status = validStatuses.has(body.tool_calls_status) ? body.tool_calls_status : '';
+    const new_users_status = validStatuses.has(body.new_users_status) ? body.new_users_status : '';
     const dau_comment = String(body.dau_comment || '');
     const tool_calls_comment = String(body.tool_calls_comment || '');
+    const new_users_comment = String(body.new_users_comment || '');
 
     const supabase = getSupabaseAdmin();
     const { data, error } = await supabase
@@ -66,6 +70,8 @@ export async function POST(req: NextRequest) {
           dau_comment,
           tool_calls_status,
           tool_calls_comment,
+          new_users_status,
+          new_users_comment,
           updated_at: new Date().toISOString(),
         },
         { onConflict: 'startup_id' }
