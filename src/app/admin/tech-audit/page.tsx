@@ -30,9 +30,9 @@ const STATUS_OPTIONS: { value: AuditStatus; label: string }[] = [
 
 const STATUS_STYLES: Record<AuditStatus, string> = {
   '': 'bg-slate-50 text-slate-400 border-slate-200',
-  compliant: 'bg-white text-emerald-700 border-slate-300',
-  partial: 'bg-white text-amber-700 border-slate-300',
-  non_compliant: 'bg-white text-rose-700 border-slate-300',
+  compliant: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  partial: 'bg-amber-50 text-amber-800 border-amber-200',
+  non_compliant: 'bg-rose-50 text-rose-700 border-rose-200',
 };
 
 const ROW_BG: Record<AuditStatus, string> = {
