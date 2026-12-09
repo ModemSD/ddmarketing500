@@ -52,6 +52,7 @@ interface Startup {
   approved_tranches?: number;
   own_marketing_spend_rub?: number;
   own_marketing_channels?: OwnMarketingChannel[];
+  program_seedings_rub?: number;
   ad_accounts: AdAccount[];
 }
 
@@ -86,6 +87,7 @@ export default function AdminStartupsPage() {
   const [formStartDate, setFormStartDate] = useState('');
   const [formSolutionUrls, setFormSolutionUrls] = useState<string[]>([]);
   const [formApprovedTranches, setFormApprovedTranches] = useState<number>(0);
+  const [formProgramSeedingsRub, setFormProgramSeedingsRub] = useState<number>(0);
   const [formOwnMarketingChannels, setFormOwnMarketingChannels] = useState<OwnMarketingChannel[]>([]);
   const [trancheAmountRub, setTrancheAmountRub] = useState<number>(300000);
   const [trancheAmtInput, setTrancheAmtInput] = useState('300000');
@@ -205,6 +207,7 @@ export default function AdminStartupsPage() {
     setFormStartDate('');
     setFormSolutionUrls([]);
     setFormApprovedTranches(0);
+    setFormProgramSeedingsRub(0);
     setFormOwnMarketingChannels([]);
     setFormAccounts([]);
     setIsModalOpen(true);
@@ -219,6 +222,7 @@ export default function AdminStartupsPage() {
     setFormStartDate(s.marketing_start_date || '');
     setFormSolutionUrls(s.solution_urls || []);
     setFormApprovedTranches(s.approved_tranches || 0);
+    setFormProgramSeedingsRub(s.program_seedings_rub || 0);
     setFormOwnMarketingChannels(Array.isArray(s.own_marketing_channels) ? s.own_marketing_channels : []);
     setFormAccounts(s.ad_accounts || []);
     setIsModalOpen(true);
@@ -240,6 +244,7 @@ export default function AdminStartupsPage() {
           marketing_start_date: formStartDate || null,
           solution_urls: formSolutionUrls.map((u) => u.trim()).filter(Boolean),
           approved_tranches: formApprovedTranches,
+          program_seedings_rub: formProgramSeedingsRub,
           own_marketing_channels: formOwnMarketingChannels,
           ad_accounts: formAccounts,
         }),
@@ -470,6 +475,13 @@ export default function AdminStartupsPage() {
                         <div className="mt-1">
                           <span className="inline-flex items-center rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700">
                             Траншей: {s.approved_tranches} ({((s.approved_tranches || 0) * trancheAmountRub).toLocaleString('ru-RU')} ₽)
+                          </span>
+                        </div>
+                      )}
+                      {(s.program_seedings_rub || 0) > 0 && (
+                        <div className="mt-1">
+                          <span className="inline-flex items-center rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-medium text-indigo-700">
+                            Посевы программы: {(s.program_seedings_rub || 0).toLocaleString('ru-RU')} ₽
                           </span>
                         </div>
                       )}
@@ -898,6 +910,20 @@ export default function AdminStartupsPage() {
                   <option value={2}>2 транша ({(trancheAmountRub * 2).toLocaleString('ru-RU')} ₽)</option>
                   <option value={3}>3 транша ({(trancheAmountRub * 3).toLocaleString('ru-RU')} ₽)</option>
                 </select>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700">
+                  Посевы программы (₽)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  value={formProgramSeedingsRub}
+                  onChange={(e) => setFormProgramSeedingsRub(Math.max(0, Number(e.target.value) || 0))}
+                  placeholder="0"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+                />
               </div>
 
               {/* Ad accounts */}

@@ -48,6 +48,7 @@ export default function MarketingPage() {
       id: string;
       name: string;
       own_marketing_spend_rub?: number;
+      program_seedings_rub?: number;
       own_marketing_channels?: {
         channel: string;
         period: string;
@@ -167,7 +168,8 @@ export default function MarketingPage() {
       const rows = filteredMetrics.filter((m) => m.startup_id === s.id);
       const ownSpend =
         includeOwnMarketing && sourceFilter === 'all' ? s.own_marketing_spend_rub || 0 : 0;
-      const spend = rows.reduce((a, r) => a + Number(r.spend || 0), 0) + ownSpend;
+      const seedingsSpend = sourceFilter === 'all' ? s.program_seedings_rub || 0 : 0;
+      const spend = rows.reduce((a, r) => a + Number(r.spend || 0), 0) + ownSpend + seedingsSpend;
       const impressions = rows.reduce((a, r) => a + (r.impressions || 0), 0);
       const clicks = rows.reduce((a, r) => a + (r.clicks || 0), 0);
       const conversions = rows.reduce((a, r) => a + (r.conversions || 0), 0);
@@ -624,6 +626,22 @@ export default function MarketingPage() {
                                       </div>
                                     );
                                   })}
+                                  {(startups.find((s) => s.id === r.id)?.program_seedings_rub || 0) > 0 && (
+                                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-indigo-200 bg-indigo-50/50 px-4 py-2.5 text-xs">
+                                      <div className="flex items-center gap-2">
+                                        <span className="rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-800">
+                                          Программа
+                                        </span>
+                                        <span className="font-semibold text-slate-900">Посевы программы</span>
+                                      </div>
+                                      <div className="text-slate-700">
+                                        Расход:{' '}
+                                        <strong className="font-semibold text-slate-900">
+                                          {(startups.find((s) => s.id === r.id)?.program_seedings_rub || 0).toLocaleString('ru-RU')} ₽
+                                        </strong>
+                                      </div>
+                                    </div>
+                                  )}
                                   {(startups.find((s) => s.id === r.id)?.own_marketing_channels || []).map((ch, idx) => (
                                     <div
                                       key={`own-${idx}`}

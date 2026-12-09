@@ -1,0 +1,2 @@
+ALTER TABLE startups
+  ADD COLUMN IF NOT EXISTS program_seedings_rub INTEGER NOT NULL DEFAULT 0;

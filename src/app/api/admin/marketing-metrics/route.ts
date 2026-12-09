@@ -12,7 +12,7 @@ export async function GET(req: NextRequest) {
     const [{ data: startups, error: sErr }, { data: accounts }] = await Promise.all([
       supabase
         .from('startups')
-        .select('id, name, own_marketing_spend_rub, own_marketing_channels')
+        .select('id, name, own_marketing_spend_rub, own_marketing_channels, program_seedings_rub')
         .eq('is_active', true)
         .order('id'),
       supabase.from('ad_accounts').select('startup_id, source, account_name'),

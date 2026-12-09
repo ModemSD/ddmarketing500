@@ -68,6 +68,7 @@ export function MarketingProductOverview({
   const [mktRows, setMktRows] = useState<MarketingRow[]>([]);
   const [solutionUrlsMap, setSolutionUrlsMap] = useState<Record<string, string[]>>({});
   const [tranchesMap, setTranchesMap] = useState<Record<string, number>>({});
+  const [seedingsMap, setSeedingsMap] = useState<Record<string, number>>({});
   const [ownMarketingMap, setOwnMarketingMap] = useState<
     Record<
       string,
@@ -191,6 +192,7 @@ export function MarketingProductOverview({
         setMktRows(mData.metrics || []);
         const urlMap: Record<string, string[]> = {};
         const trMap: Record<string, number> = {};
+        const sdMap: Record<string, number> = {};
         const ownMap: Record<
           string,
           {
@@ -205,6 +207,9 @@ export function MarketingProductOverview({
           if (typeof s.approved_tranches === 'number' && s.approved_tranches > 0) {
             trMap[s.id] = s.approved_tranches;
           }
+          if (typeof s.program_seedings_rub === 'number' && s.program_seedings_rub > 0) {
+            sdMap[s.id] = s.program_seedings_rub;
+          }
           const ownChannels = Array.isArray(s.own_marketing_channels) ? s.own_marketing_channels : [];
           const ownSpend = Number(s.own_marketing_spend_rub) || 0;
           if (ownSpend > 0 || ownChannels.length > 0) {
@@ -213,6 +218,7 @@ export function MarketingProductOverview({
         }
         setSolutionUrlsMap(urlMap);
         setTranchesMap(trMap);
+        setSeedingsMap(sdMap);
         setOwnMarketingMap(ownMap);
         if (settingsData?.tranche_amount_rub) {
           setTrancheAmountRub(Number(settingsData.tranche_amount_rub) || 300000);
@@ -261,10 +267,11 @@ export function MarketingProductOverview({
     (a, s) => a + (s.days || []).reduce((dAcc, d) => dAcc + d.new_users, 0),
     0
   );
+  const totalSeedingsSpend = Object.values(seedingsMap).reduce((a, v) => a + (v || 0), 0);
   const totalOwnSpend = includeOwnMarketing
     ? Object.values(ownMarketingMap).reduce((a, v) => a + (v.spend_rub || 0), 0)
     : 0;
-  const totalSpend = mktRows.reduce((a, r) => a + Number(r.spend || 0), 0) + totalOwnSpend;
+  const totalSpend = mktRows.reduce((a, r) => a + Number(r.spend || 0), 0) + totalSeedingsSpend + totalOwnSpend;
 
   // 2. Срез по каналам
   const channels = ['yandex_direct', 'vk_ads', 'tg_ads'] as const;
@@ -334,7 +341,7 @@ export function MarketingProductOverview({
     };
 
     const mForS = mktRows.filter((r) => r.startup_id === s.id);
-    const programSpend = mForS.reduce((a, r) => a + Number(r.spend || 0), 0);
+    const programSpend = mForS.reduce((a, r) => a + Number(r.spend || 0), 0) + (seedingsMap[s.id] || 0);
     const ownSpend = includeOwnMarketing ? (ownMarketingMap[s.id]?.spend_rub || 0) : 0;
     const spend = programSpend + ownSpend;
     const installs = mForS.reduce(

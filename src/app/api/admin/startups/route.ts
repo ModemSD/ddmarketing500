@@ -103,6 +103,12 @@ export async function POST(req: NextRequest) {
         upsertData.own_marketing_spend_rub = Math.round(spend);
       }
     }
+    if (body.program_seedings_rub !== undefined) {
+      const seedings = Number(body.program_seedings_rub);
+      if (Number.isFinite(seedings) && seedings >= 0) {
+        upsertData.program_seedings_rub = Math.round(seedings);
+      }
+    }
 
     if (plainToken) {
       upsertData.api_token_encrypted = encryptToken(plainToken);
