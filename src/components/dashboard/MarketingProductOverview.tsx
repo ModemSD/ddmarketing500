@@ -441,8 +441,9 @@ export function MarketingProductOverview({
       const direct = mForS.filter((r) => r.source === 'yandex_direct').reduce((a, r) => a + Number(r.spend || 0), 0);
       const vk = mForS.filter((r) => r.source === 'vk_ads').reduce((a, r) => a + Number(r.spend || 0), 0);
       const tg = mForS.filter((r) => r.source === 'tg_ads').reduce((a, r) => a + Number(r.spend || 0), 0);
-      const total = direct + vk + tg;
-      return { id: s.id, name: s.name, direct, vk, tg, total };
+      const seedings = seedingsMap[s.id] || 0;
+      const total = direct + vk + tg + seedings;
+      return { id: s.id, name: s.name, direct, vk, tg, seedings, total };
     })
     .filter((p) => p.total > 0)
     .sort((a, b) => b.total - a.total);
@@ -757,6 +758,9 @@ export function MarketingProductOverview({
               <span className="flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-sm bg-emerald-500" /> Telegram Ads
               </span>
+              <span className="flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-sm bg-violet-500" /> Посевы
+              </span>
             </div>
           </div>
           <div className="space-y-1.5">
@@ -800,11 +804,16 @@ export function MarketingProductOverview({
                     style={{ width: `${(p.tg / maxProjectSpend) * 100}%` }}
                     className="h-full bg-emerald-500 transition-opacity group-hover:opacity-95"
                   />
+                  <div
+                    style={{ width: `${(p.seedings / maxProjectSpend) * 100}%` }}
+                    className="h-full bg-violet-500 transition-opacity group-hover:opacity-95"
+                  />
                 </div>
                 <div className="pointer-events-none absolute left-44 -top-8 z-20 hidden rounded-lg bg-slate-900 px-2.5 py-1 text-[10px] text-white shadow-lg whitespace-nowrap group-hover:block">
                   Директ: {Math.round(p.direct).toLocaleString('ru-RU')} ₽
                   {p.vk > 0 ? ` · VK: ${Math.round(p.vk).toLocaleString('ru-RU')} ₽` : ''}
                   {p.tg > 0 ? ` · TG: ${Math.round(p.tg).toLocaleString('ru-RU')} ₽` : ''}
+                  {p.seedings > 0 ? ` · Посевы: ${Math.round(p.seedings).toLocaleString('ru-RU')} ₽` : ''}
                 </div>
               </div>
             ))}
