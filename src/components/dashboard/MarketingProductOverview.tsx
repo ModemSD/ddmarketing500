@@ -17,6 +17,9 @@ interface ProductDay {
   retained_d3?: number | null;
   retained_d7?: number | null;
   retained_d14?: number | null;
+  new_ai_dau?: number | null;
+  new_ai_users?: number | null;
+  new_llm_requests?: number | null;
 }
 
 interface StartupProduct {
@@ -155,7 +158,7 @@ export function MarketingProductOverview({
       localStorage.setItem('d500_unit_custom_cols', JSON.stringify(next));
     } catch { }
   };
-  const [sortBy, setSortBy] = useState<'spend' | 'cac' | 'new_users' | 'total_users' | 'dau' | 'avg_dau_7' | 'avg_dau_14' | 'max_dau' | 'depth' | 'avg_daily_depth' | 'cost_dau'>('spend');
+  const [sortBy, setSortBy] = useState<'spend' | 'cac' | 'new_users' | 'total_users' | 'dau' | 'avg_dau_7' | 'avg_dau_14' | 'max_dau' | 'depth' | 'avg_daily_depth' | 'cost_dau' | 'new_ai_dau' | 'new_ai_users' | 'new_llm_requests' | 'cac_new'>('spend');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const [showAllSpendBars, setShowAllSpendBars] = useState(false);
   const [taxonomyTab, setTaxonomyTab] = useState<'domain' | 'format' | 'hypothesis'>('domain');
@@ -397,6 +400,23 @@ export function MarketingProductOverview({
           )
           : 0,
       costPerDau: sumDau > 0 ? Math.round(spend / sumDau) : 0,
+      avgNewAiDau: (() => {
+        const valid = pDays.filter((d) => d.new_ai_dau != null);
+        return valid.length > 0 ? Math.round(valid.reduce((a, d) => a + (d.new_ai_dau || 0), 0) / valid.length) : null;
+      })(),
+      sumNewAiUsers: (() => {
+        const valid = pDays.filter((d) => d.new_ai_users != null);
+        return valid.length > 0 ? valid.reduce((a, d) => a + (d.new_ai_users || 0), 0) : null;
+      })(),
+      sumNewLlm: (() => {
+        const valid = pDays.filter((d) => d.new_llm_requests != null);
+        return valid.length > 0 ? valid.reduce((a, d) => a + (d.new_llm_requests || 0), 0) : null;
+      })(),
+      cacNew: (() => {
+        const valid = pDays.filter((d) => d.new_ai_users != null);
+        const sum = valid.length > 0 ? valid.reduce((a, d) => a + (d.new_ai_users || 0), 0) : 0;
+        return sum > 0 ? Math.round(spend / sum) : null;
+      })(),
       growthPct,
     };
   });
@@ -421,6 +441,10 @@ export function MarketingProductOverview({
         max_dau: a.maxDau - b.maxDau,
         depth: a.depth - b.depth,
         avg_daily_depth: a.avgDailyDepth - b.avgDailyDepth,
+        new_ai_dau: (a.avgNewAiDau ?? -1) - (b.avgNewAiDau ?? -1),
+        new_ai_users: (a.sumNewAiUsers ?? -1) - (b.sumNewAiUsers ?? -1),
+        new_llm_requests: (a.sumNewLlm ?? -1) - (b.sumNewLlm ?? -1),
+        cac_new: (a.cacNew ?? -1) - (b.cacNew ?? -1),
         cost_dau: a.costPerDau - b.costPerDau,
       };
       return sortDir === 'asc' ? map[sortBy] : -map[sortBy];
@@ -1184,6 +1208,10 @@ export function MarketingProductOverview({
           { key: 'max_dau', label: 'Макс. DAU' },
           { key: 'depth', label: 'Ср. глубина ИИ' },
           { key: 'avg_daily_depth', label: 'Среднесут. глубина' },
+          { key: 'new_ai_dau', label: 'Ср. AI DAU' },
+          { key: 'new_ai_users', label: 'AI New Users' },
+          { key: 'cac_new', label: 'CAC New (₽)' },
+          { key: 'new_llm_requests', label: 'New LLM' },
           { key: 'cost_dau', label: 'Цена 1 DAU' },
         ];
         const isVis = (k: string) => !hiddenUnitCols[k];
@@ -1469,6 +1497,58 @@ export function MarketingProductOverview({
                   Цена 1 DAU {sortBy === 'cost_dau' ? (sortDir === 'desc' ? '↓' : '↑') : ''}
                 </th>
               )}
+              {isVis('new_ai_dau') && (
+                <th
+                  onMouseEnter={(e) => {
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    setColHover({ x: rect.left + rect.width / 2, y: rect.top, title: 'Ср. AI DAU', desc: 'Среднее за день кол-во уникальных пользователей, совершивших целевое действие с вызовом LLM (new_ai_dau)' });
+                  }}
+                  onMouseLeave={() => setColHover(null)}
+                  onClick={() => handleSort('new_ai_dau')}
+                  className="cursor-pointer px-2.5 py-2 text-right text-indigo-600 hover:text-indigo-900"
+                >
+                  Ср. AI DAU {sortBy === 'new_ai_dau' ? (sortDir === 'desc' ? '↓' : '↑') : ''}
+                </th>
+              )}
+              {isVis('new_ai_users') && (
+                <th
+                  onMouseEnter={(e) => {
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    setColHover({ x: rect.left + rect.width / 2, y: rect.top, title: 'AI New Users', desc: 'Новые пользователи за период, совершившие первое целевое действие с вызовом LLM (new_ai_users)' });
+                  }}
+                  onMouseLeave={() => setColHover(null)}
+                  onClick={() => handleSort('new_ai_users')}
+                  className="cursor-pointer px-2.5 py-2 text-right text-indigo-600 hover:text-indigo-900"
+                >
+                  AI New Users {sortBy === 'new_ai_users' ? (sortDir === 'desc' ? '↓' : '↑') : ''}
+                </th>
+              )}
+              {isVis('new_llm_requests') && (
+                <th
+                  onMouseEnter={(e) => {
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    setColHover({ x: rect.left + rect.width / 2, y: rect.top, title: 'New LLM', desc: 'Фактические запросы к LLM, инициированные пользователем, без фоновых/служебных вызовов (new_llm_requests)' });
+                  }}
+                  onMouseLeave={() => setColHover(null)}
+                  onClick={() => handleSort('new_llm_requests')}
+                  className="cursor-pointer px-2.5 py-2 text-right text-indigo-600 hover:text-indigo-900"
+                >
+                  New LLM {sortBy === 'new_llm_requests' ? (sortDir === 'desc' ? '↓' : '↑') : ''}
+                </th>
+              )}
+              {isVis('cac_new') && (
+                <th
+                  onMouseEnter={(e) => {
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    setColHover({ x: rect.left + rect.width / 2, y: rect.top, title: 'CAC New (₽)', desc: 'Стоимость привлечения нового активного AI-пользователя: Расход / AI New Users (учитывает галочку «Учитывать расход проекта»)' });
+                  }}
+                  onMouseLeave={() => setColHover(null)}
+                  onClick={() => handleSort('cac_new')}
+                  className="cursor-pointer px-2.5 py-2 text-right text-indigo-600 hover:text-indigo-900"
+                >
+                  CAC New (₽) {sortBy === 'cac_new' ? (sortDir === 'desc' ? '↓' : '↑') : ''}
+                </th>
+              )}
               {customUnitCols.filter((cc) => isVis(cc.id)).map((cc) => (
                 <th key={cc.id} className="py-2 text-right" title={cc.formula}>
                   <div className="inline-flex items-center justify-end gap-1">
@@ -1638,6 +1718,26 @@ export function MarketingProductOverview({
                       {isVis('depth') && <td className="py-2 text-right">{r.depth}</td>}
                       {isVis('avg_daily_depth') && <td className="py-2 text-right">{r.avgDailyDepth}</td>}
                       {isVis('cost_dau') && <td className="py-2 text-right">{r.costPerDau > 0 ? r.costPerDau : '—'}</td>}
+                      {isVis('new_ai_dau') && (
+                        <td className="py-2 text-right text-indigo-700">
+                          {r.avgNewAiDau != null ? r.avgNewAiDau.toLocaleString('ru-RU') : '—'}
+                        </td>
+                      )}
+                      {isVis('new_ai_users') && (
+                        <td className="py-2 text-right text-indigo-700">
+                          {r.sumNewAiUsers != null ? r.sumNewAiUsers.toLocaleString('ru-RU') : '—'}
+                        </td>
+                      )}
+                      {isVis('new_llm_requests') && (
+                        <td className="py-2 text-right text-indigo-700">
+                          {r.sumNewLlm != null ? r.sumNewLlm.toLocaleString('ru-RU') : '—'}
+                        </td>
+                      )}
+                      {isVis('cac_new') && (
+                        <td className="py-2 text-right font-semibold text-indigo-700">
+                          {r.cacNew != null ? r.cacNew.toLocaleString('ru-RU') : '—'}
+                        </td>
+                      )}
                       {customUnitCols.filter((cc) => isVis(cc.id)).map((cc) => {
                         const val = evalUnitFormula(cc.formula, {
                           spend: r.spend,
