@@ -2109,6 +2109,10 @@ export function MarketingProductOverview({
                     <th className="py-2 text-right">DAU</th>
                     <th className="py-2 text-right">Tool Calls</th>
                     <th className="py-2 text-right">Глубина</th>
+                    <th className="py-2 text-right text-indigo-600">AI DAU</th>
+                    <th className="py-2 text-right text-indigo-600">AI New</th>
+                    <th className="py-2 text-right text-indigo-600">CAC New</th>
+                    <th className="py-2 text-right text-indigo-600">New LLM</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 font-mono">
@@ -2135,6 +2139,18 @@ export function MarketingProductOverview({
                         <td className="py-1.5 text-right">{tc.toLocaleString('ru-RU')}</td>
                         <td className="py-1.5 text-right">
                           {dau > 0 ? (tc / dau).toFixed(1) : '—'}
+                        </td>
+                        <td className="py-1.5 text-right text-indigo-700">
+                          {p?.new_ai_dau != null ? p.new_ai_dau : '—'}
+                        </td>
+                        <td className="py-1.5 text-right text-indigo-700">
+                          {p?.new_ai_users != null ? p.new_ai_users : '—'}
+                        </td>
+                        <td className="py-1.5 text-right font-semibold text-indigo-700">
+                          {p?.new_ai_users != null && p.new_ai_users > 0 ? Math.round(spend / p.new_ai_users) : '—'}
+                        </td>
+                        <td className="py-1.5 text-right text-indigo-700">
+                          {p?.new_llm_requests != null ? p.new_llm_requests.toLocaleString('ru-RU') : '—'}
                         </td>
                       </tr>
                     );
