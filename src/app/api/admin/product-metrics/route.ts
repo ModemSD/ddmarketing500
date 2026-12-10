@@ -8,6 +8,9 @@ interface DailyMetricRow {
   date: string;
   dau: number;
   llm_requests: number;
+  new_ai_dau?: number | null;
+  new_ai_users?: number | null;
+  new_llm_requests?: number | null;
   tool_requests: number;
   total_users: number;
   new_users?: number;
@@ -163,6 +166,9 @@ export async function POST(req: NextRequest) {
               retained_d3: d.retained_d3 != null ? Number(d.retained_d3) : null,
               retained_d7: d.retained_d7 != null ? Number(d.retained_d7) : null,
               retained_d14: d.retained_d14 != null ? Number(d.retained_d14) : null,
+              new_ai_dau: d.new_ai_dau != null ? Math.max(0, Math.round(Number(d.new_ai_dau) || 0)) : null,
+              new_ai_users: d.new_ai_users != null ? Math.max(0, Math.round(Number(d.new_ai_users) || 0)) : null,
+              new_llm_requests: d.new_llm_requests != null ? Math.max(0, Math.round(Number(d.new_llm_requests) || 0)) : null,
               is_final: Boolean(d.is_final),
               fetched_at: nowIso,
             }));

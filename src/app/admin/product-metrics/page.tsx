@@ -11,6 +11,9 @@ interface DayRow {
   date: string;
   dau: number;
   llm_requests: number;
+  new_ai_dau?: number | null;
+  new_ai_users?: number | null;
+  new_llm_requests?: number | null;
   tool_requests: number;
   total_users: number;
   new_users: number;
@@ -183,6 +186,9 @@ export default function ProductMetricsPage() {
       'date',
       'dau',
       'llm_requests',
+      'new_ai_dau',
+      'new_ai_users',
+      'new_llm_requests',
       'tool_requests',
       'tool_calls',
       'total_users',
@@ -199,6 +205,9 @@ export default function ProductMetricsPage() {
             d.date,
             d.dau,
             d.llm_requests,
+            d.new_ai_dau ?? '',
+            d.new_ai_users ?? '',
+            d.new_llm_requests ?? '',
             d.tool_requests,
             d.llm_requests + d.tool_requests,
             d.total_users,
@@ -493,6 +502,9 @@ export default function ProductMetricsPage() {
                                       <th className="py-1.5 text-right">Tools</th>
                                       <th className="py-1.5 text-right">Tool Calls</th>
                                       <th className="py-1.5 text-right">New Users</th>
+                                      <th className="py-1.5 text-right text-indigo-600">AI DAU</th>
+                                      <th className="py-1.5 text-right text-indigo-600">AI New</th>
+                                      <th className="py-1.5 text-right text-indigo-600">New LLM</th>
                                       <th className="py-1.5 text-right">D1</th>
                                       <th className="py-1.5 text-right">D3</th>
                                       <th className="py-1.5 text-right">D7</th>
@@ -512,6 +524,9 @@ export default function ProductMetricsPage() {
                                           {d.llm_requests + d.tool_requests}
                                         </td>
                                         <td className="py-1.5 text-right">{d.new_users}</td>
+                                        <td className="py-1.5 text-right text-indigo-700">{d.new_ai_dau ?? '—'}</td>
+                                        <td className="py-1.5 text-right text-indigo-700">{d.new_ai_users ?? '—'}</td>
+                                        <td className="py-1.5 text-right text-indigo-700">{d.new_llm_requests ?? '—'}</td>
                                         {[d.retained_d1, d.retained_d3, d.retained_d7, d.retained_d14].map((ret, idx) => (
                                           <td key={idx} className="py-1.5 text-right text-slate-600">
                                             {ret != null
