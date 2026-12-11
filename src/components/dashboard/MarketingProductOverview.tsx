@@ -158,7 +158,7 @@ export function MarketingProductOverview({
       localStorage.setItem('d500_unit_custom_cols', JSON.stringify(next));
     } catch { }
   };
-  const [sortBy, setSortBy] = useState<'spend' | 'cac' | 'new_users' | 'total_users' | 'dau' | 'avg_dau_7' | 'avg_dau_14' | 'max_dau' | 'depth' | 'avg_daily_depth' | 'cost_dau' | 'new_ai_dau' | 'new_ai_users' | 'new_llm_requests' | 'cac_new'>('spend');
+  const [sortBy, setSortBy] = useState<'spend' | 'cac' | 'new_users' | 'total_users' | 'dau' | 'avg_dau_7' | 'avg_dau_14' | 'max_dau' | 'depth' | 'avg_daily_depth' | 'cost_dau' | 'new_ai_dau' | 'new_ai_users' | 'new_llm_requests' | 'cac_new' | 'depth_new'>('spend');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const [showAllSpendBars, setShowAllSpendBars] = useState(false);
   const [taxonomyTab, setTaxonomyTab] = useState<'domain' | 'format' | 'hypothesis'>('domain');
@@ -417,6 +417,13 @@ export function MarketingProductOverview({
         const sum = valid.length > 0 ? valid.reduce((a, d) => a + (d.new_ai_users || 0), 0) : 0;
         return sum > 0 ? Math.round(spend / sum) : null;
       })(),
+      depthNew: (() => {
+        const valid = pDays.filter((d) => d.new_llm_requests != null && d.new_ai_dau != null);
+        if (valid.length === 0) return null;
+        const sLlm = valid.reduce((a, d) => a + (d.new_llm_requests || 0), 0);
+        const sDau = valid.reduce((a, d) => a + (d.new_ai_dau || 0), 0);
+        return sDau > 0 ? Number((sLlm / sDau).toFixed(1)) : null;
+      })(),
       growthPct,
     };
   });
@@ -445,6 +452,7 @@ export function MarketingProductOverview({
         new_ai_users: (a.sumNewAiUsers ?? -1) - (b.sumNewAiUsers ?? -1),
         new_llm_requests: (a.sumNewLlm ?? -1) - (b.sumNewLlm ?? -1),
         cac_new: (a.cacNew ?? -1) - (b.cacNew ?? -1),
+        depth_new: (a.depthNew ?? -1) - (b.depthNew ?? -1),
         cost_dau: a.costPerDau - b.costPerDau,
       };
       return sortDir === 'asc' ? map[sortBy] : -map[sortBy];
@@ -1211,6 +1219,7 @@ export function MarketingProductOverview({
           { key: 'new_ai_dau', label: 'Ср. AI DAU' },
           { key: 'new_ai_users', label: 'AI New Users' },
           { key: 'cac_new', label: 'CAC New (₽)' },
+          { key: 'depth_new', label: 'Глубина NEW' },
           { key: 'new_llm_requests', label: 'New LLM' },
           { key: 'cost_dau', label: 'Цена 1 DAU' },
         ];
@@ -1549,6 +1558,19 @@ export function MarketingProductOverview({
                   CAC New (₽) {sortBy === 'cac_new' ? (sortDir === 'desc' ? '↓' : '↑') : ''}
                 </th>
               )}
+              {isVis('depth_new') && (
+                <th
+                  onMouseEnter={(e) => {
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    setColHover({ x: rect.left + rect.width / 2, y: rect.top, title: 'Глубина NEW', desc: 'Новая глубина ИИ: Сумма new_llm_requests / Сумма new_ai_dau' });
+                  }}
+                  onMouseLeave={() => setColHover(null)}
+                  onClick={() => handleSort('depth_new')}
+                  className="cursor-pointer px-2.5 py-2 text-right text-indigo-600 hover:text-indigo-900"
+                >
+                  Глубина NEW {sortBy === 'depth_new' ? (sortDir === 'desc' ? '↓' : '↑') : ''}
+                </th>
+              )}
               {customUnitCols.filter((cc) => isVis(cc.id)).map((cc) => (
                 <th key={cc.id} className="py-2 text-right" title={cc.formula}>
                   <div className="inline-flex items-center justify-end gap-1">
@@ -1736,6 +1758,11 @@ export function MarketingProductOverview({
                       {isVis('cac_new') && (
                         <td className="py-2 text-right font-semibold text-indigo-700">
                           {r.cacNew != null ? r.cacNew.toLocaleString('ru-RU') : '—'}
+                        </td>
+                      )}
+                      {isVis('depth_new') && (
+                        <td className="py-2 text-right text-indigo-700">
+                          {r.depthNew != null ? r.depthNew : '—'}
                         </td>
                       )}
                       {customUnitCols.filter((cc) => isVis(cc.id)).map((cc) => {
