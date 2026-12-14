@@ -158,7 +158,7 @@ export function MarketingProductOverview({
       localStorage.setItem('d500_unit_custom_cols', JSON.stringify(next));
     } catch { }
   };
-  const [sortBy, setSortBy] = useState<'spend' | 'cac' | 'new_users' | 'total_users' | 'dau' | 'avg_dau_7' | 'avg_dau_14' | 'max_dau' | 'depth' | 'avg_daily_depth' | 'cost_dau' | 'new_ai_dau' | 'new_ai_users' | 'new_llm_requests' | 'cac_new' | 'depth_new' | 'depth_new_tools'>('spend');
+  const [sortBy, setSortBy] = useState<'spend' | 'cac' | 'new_users' | 'total_users' | 'dau' | 'avg_dau_7' | 'avg_dau_14' | 'max_dau' | 'depth' | 'avg_daily_depth' | 'cost_dau' | 'new_ai_dau' | 'new_ai_users' | 'new_llm_requests' | 'cac_new' | 'depth_new' | 'depth_new_tools' | 'avg_daily_depth_new' | 'avg_daily_depth_new_tools'>('spend');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const [showAllSpendBars, setShowAllSpendBars] = useState(false);
   const [taxonomyTab, setTaxonomyTab] = useState<'domain' | 'format' | 'hypothesis'>('domain');
@@ -431,6 +431,25 @@ export function MarketingProductOverview({
         const sDau = valid.reduce((a, d) => a + (d.new_ai_dau || 0), 0);
         return sDau > 0 ? Number((sTc / sDau).toFixed(1)) : null;
       })(),
+      avgDailyDepthNew: (() => {
+        const valid = pDays.filter((d) => d.new_llm_requests != null && d.new_ai_dau != null);
+        if (valid.length === 0) return null;
+        const sum = valid.reduce(
+          (a, d) => a + ((d.new_ai_dau || 0) > 0 ? (d.new_llm_requests || 0) / (d.new_ai_dau || 1) : 0),
+          0
+        );
+        return Number((sum / valid.length).toFixed(1));
+      })(),
+      avgDailyDepthNewTools: (() => {
+        const valid = pDays.filter((d) => d.new_llm_requests != null && d.new_ai_dau != null);
+        if (valid.length === 0) return null;
+        const sum = valid.reduce(
+          (a, d) =>
+            a + ((d.new_ai_dau || 0) > 0 ? ((d.new_llm_requests || 0) + (d.tool_requests || 0)) / (d.new_ai_dau || 1) : 0),
+          0
+        );
+        return Number((sum / valid.length).toFixed(1));
+      })(),
       growthPct,
     };
   });
@@ -461,6 +480,8 @@ export function MarketingProductOverview({
         cac_new: (a.cacNew ?? -1) - (b.cacNew ?? -1),
         depth_new: (a.depthNew ?? -1) - (b.depthNew ?? -1),
         depth_new_tools: (a.depthNewTools ?? -1) - (b.depthNewTools ?? -1),
+        avg_daily_depth_new: (a.avgDailyDepthNew ?? -1) - (b.avgDailyDepthNew ?? -1),
+        avg_daily_depth_new_tools: (a.avgDailyDepthNewTools ?? -1) - (b.avgDailyDepthNewTools ?? -1),
         cost_dau: a.costPerDau - b.costPerDau,
       };
       return sortDir === 'asc' ? map[sortBy] : -map[sortBy];
@@ -1229,6 +1250,8 @@ export function MarketingProductOverview({
           { key: 'cac_new', label: 'CAC New (₽)' },
           { key: 'depth_new', label: 'Глубина NEW' },
           { key: 'depth_new_tools', label: 'Глубина NEW (+Tools)' },
+          { key: 'avg_daily_depth_new', label: 'Среднесут. глубина NEW' },
+          { key: 'avg_daily_depth_new_tools', label: 'Среднесут. глубина NEW (+Tools)' },
           { key: 'new_llm_requests', label: 'New LLM' },
           { key: 'cost_dau', label: 'Цена 1 DAU' },
         ];
@@ -1593,6 +1616,32 @@ export function MarketingProductOverview({
                   Глубина NEW (+Tools) {sortBy === 'depth_new_tools' ? (sortDir === 'desc' ? '↓' : '↑') : ''}
                 </th>
               )}
+              {isVis('avg_daily_depth_new') && (
+                <th
+                  onMouseEnter={(e) => {
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    setColHover({ x: rect.left + rect.width / 2, y: rect.top, title: 'Среднесут. глубина NEW', desc: '(Глубина_NEW_1 + ... + Глубина_NEW_N) / N дней, где Глубина_NEW = new_llm_requests / new_ai_dau' });
+                  }}
+                  onMouseLeave={() => setColHover(null)}
+                  onClick={() => handleSort('avg_daily_depth_new')}
+                  className="cursor-pointer px-2.5 py-2 text-right text-indigo-600 hover:text-indigo-900"
+                >
+                  Среднесут. глубина NEW {sortBy === 'avg_daily_depth_new' ? (sortDir === 'desc' ? '↓' : '↑') : ''}
+                </th>
+              )}
+              {isVis('avg_daily_depth_new_tools') && (
+                <th
+                  onMouseEnter={(e) => {
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    setColHover({ x: rect.left + rect.width / 2, y: rect.top, title: 'Среднесут. глубина NEW (+Tools)', desc: '(Глубина_1 + ... + Глубина_N) / N дней, где Глубина = (new_llm_requests + tool_requests) / new_ai_dau' });
+                  }}
+                  onMouseLeave={() => setColHover(null)}
+                  onClick={() => handleSort('avg_daily_depth_new_tools')}
+                  className="cursor-pointer px-2.5 py-2 text-right text-indigo-600 hover:text-indigo-900"
+                >
+                  Среднесут. глубина NEW (+Tools) {sortBy === 'avg_daily_depth_new_tools' ? (sortDir === 'desc' ? '↓' : '↑') : ''}
+                </th>
+              )}
               {customUnitCols.filter((cc) => isVis(cc.id)).map((cc) => (
                 <th key={cc.id} className="py-2 text-right" title={cc.formula}>
                   <div className="inline-flex items-center justify-end gap-1">
@@ -1790,6 +1839,16 @@ export function MarketingProductOverview({
                       {isVis('depth_new_tools') && (
                         <td className="py-2 text-right text-indigo-700">
                           {r.depthNewTools != null ? r.depthNewTools : '—'}
+                        </td>
+                      )}
+                      {isVis('avg_daily_depth_new') && (
+                        <td className="py-2 text-right text-indigo-700">
+                          {r.avgDailyDepthNew != null ? r.avgDailyDepthNew : '—'}
+                        </td>
+                      )}
+                      {isVis('avg_daily_depth_new_tools') && (
+                        <td className="py-2 text-right text-indigo-700">
+                          {r.avgDailyDepthNewTools != null ? r.avgDailyDepthNewTools : '—'}
                         </td>
                       )}
                       {customUnitCols.filter((cc) => isVis(cc.id)).map((cc) => {
