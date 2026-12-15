@@ -158,7 +158,7 @@ export function MarketingProductOverview({
       localStorage.setItem('d500_unit_custom_cols', JSON.stringify(next));
     } catch { }
   };
-  const [sortBy, setSortBy] = useState<'spend' | 'cac' | 'new_users' | 'total_users' | 'dau' | 'avg_dau_7' | 'avg_dau_14' | 'max_dau' | 'depth' | 'avg_daily_depth' | 'cost_dau' | 'new_ai_dau' | 'new_ai_users' | 'new_llm_requests' | 'cac_new' | 'depth_new' | 'depth_new_tools' | 'avg_daily_depth_new' | 'avg_daily_depth_new_tools'>('spend');
+  const [sortBy, setSortBy] = useState<'spend' | 'cac' | 'new_users' | 'total_users' | 'dau' | 'avg_dau_7' | 'avg_dau_14' | 'max_dau' | 'depth' | 'avg_daily_depth' | 'cost_dau' | 'new_ai_dau' | 'new_ai_users' | 'new_llm_requests' | 'cac_new' | 'depth_new' | 'depth_new_tools' | 'avg_daily_depth_new' | 'avg_daily_depth_new_tools' | 'depth_contest'>('spend');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const [showAllSpendBars, setShowAllSpendBars] = useState(false);
   const [taxonomyTab, setTaxonomyTab] = useState<'domain' | 'format' | 'hypothesis'>('domain');
@@ -450,6 +450,13 @@ export function MarketingProductOverview({
         );
         return Number((sum / valid.length).toFixed(1));
       })(),
+      depthContest: (() => {
+        const valid = pDays.filter((d) => d.new_llm_requests != null);
+        if (valid.length === 0) return null;
+        const sTc = valid.reduce((a, d) => a + (d.new_llm_requests || 0) + (d.tool_requests || 0), 0);
+        const sDau = valid.reduce((a, d) => a + (d.dau || 0), 0);
+        return sDau > 0 ? Number((sTc / sDau).toFixed(1)) : null;
+      })(),
       growthPct,
     };
   });
@@ -482,6 +489,7 @@ export function MarketingProductOverview({
         depth_new_tools: (a.depthNewTools ?? -1) - (b.depthNewTools ?? -1),
         avg_daily_depth_new: (a.avgDailyDepthNew ?? -1) - (b.avgDailyDepthNew ?? -1),
         avg_daily_depth_new_tools: (a.avgDailyDepthNewTools ?? -1) - (b.avgDailyDepthNewTools ?? -1),
+        depth_contest: (a.depthContest ?? -1) - (b.depthContest ?? -1),
         cost_dau: a.costPerDau - b.costPerDau,
       };
       return sortDir === 'asc' ? map[sortBy] : -map[sortBy];
@@ -1252,6 +1260,7 @@ export function MarketingProductOverview({
           { key: 'depth_new_tools', label: 'Глубина NEW (+Tools)' },
           { key: 'avg_daily_depth_new', label: 'Среднесут. глубина NEW' },
           { key: 'avg_daily_depth_new_tools', label: 'Среднесут. глубина NEW (+Tools)' },
+          { key: 'depth_contest', label: 'Глубина (конкурс)' },
           { key: 'new_llm_requests', label: 'New LLM' },
           { key: 'cost_dau', label: 'Цена 1 DAU' },
         ];
@@ -1642,6 +1651,19 @@ export function MarketingProductOverview({
                   Среднесут. глубина NEW (+Tools) {sortBy === 'avg_daily_depth_new_tools' ? (sortDir === 'desc' ? '↓' : '↑') : ''}
                 </th>
               )}
+              {isVis('depth_contest') && (
+                <th
+                  onMouseEnter={(e) => {
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    setColHover({ x: rect.left + rect.width / 2, y: rect.top, title: 'Глубина (конкурс)', desc: '(Сумма new_llm_requests + Сумма tool_requests) / Сумма DAU (за дни с данными new_llm_requests)' });
+                  }}
+                  onMouseLeave={() => setColHover(null)}
+                  onClick={() => handleSort('depth_contest')}
+                  className="cursor-pointer px-2.5 py-2 text-right text-indigo-600 hover:text-indigo-900"
+                >
+                  Глубина (конкурс) {sortBy === 'depth_contest' ? (sortDir === 'desc' ? '↓' : '↑') : ''}
+                </th>
+              )}
               {customUnitCols.filter((cc) => isVis(cc.id)).map((cc) => (
                 <th key={cc.id} className="py-2 text-right" title={cc.formula}>
                   <div className="inline-flex items-center justify-end gap-1">
@@ -1849,6 +1871,11 @@ export function MarketingProductOverview({
                       {isVis('avg_daily_depth_new_tools') && (
                         <td className="py-2 text-right text-indigo-700">
                           {r.avgDailyDepthNewTools != null ? r.avgDailyDepthNewTools : '—'}
+                        </td>
+                      )}
+                      {isVis('depth_contest') && (
+                        <td className="py-2 text-right font-semibold text-indigo-700">
+                          {r.depthContest != null ? r.depthContest : '—'}
                         </td>
                       )}
                       {customUnitCols.filter((cc) => isVis(cc.id)).map((cc) => {
