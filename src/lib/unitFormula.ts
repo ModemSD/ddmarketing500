@@ -22,6 +22,11 @@ export const UNIT_FORMULA_VARS: { key: string; label: string }[] = [
   { key: 'cac', label: 'CAC (₽)' },
   { key: 'cpi', label: 'CPI (₽)' },
   { key: 'days', label: 'Дней в периоде' },
+  { key: 'new_ai_dau', label: 'Ср. AI DAU' },
+  { key: 'new_ai_users', label: 'AI New Users' },
+  { key: 'new_llm_requests', label: 'New LLM' },
+  { key: 'cac_new', label: 'CAC New (₽)' },
+  { key: 'depth_new', label: 'Глубина NEW' },
 ];
 
 /**

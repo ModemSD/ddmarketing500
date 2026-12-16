@@ -1926,6 +1926,11 @@ export function MarketingProductOverview({
                           cac: r.cac,
                           cpi: r.cpi,
                           days: periodDays,
+                          new_ai_dau: r.avgNewAiDau ?? 0,
+                          new_ai_users: r.sumNewAiUsers ?? 0,
+                          new_llm_requests: r.sumNewLlm ?? 0,
+                          cac_new: r.cacNew ?? 0,
+                          depth_new: r.depthNew ?? 0,
                         });
                         return (
                           <td key={cc.id} className="py-2 text-right font-mono text-slate-700">
